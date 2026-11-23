@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import AppShell from "@/components/AppShell";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -25,7 +26,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full">
-      <AppShell>{children}</AppShell>
+      {/* usePathname()/localStorage are only known in the browser; with Cache
+          Components the shell must sit inside Suspense so pages can prerender. */}
+      <Suspense fallback={null}>
+        <AppShell>{children}</AppShell>
+      </Suspense>
       </body>
     </html>
   );

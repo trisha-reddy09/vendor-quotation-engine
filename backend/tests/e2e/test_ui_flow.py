@@ -42,7 +42,7 @@ def page(browser):
 def sign_in(page, role):
     page.goto(f"{WEB}/login")
     page.fill("input[type=email]", f"{role}@vqe.local")
-    page.fill("input[type=password]", os.getenv("DEMO_PASSWORD", DEFAULT_DEMO_PASSWORD))
+    page.fill("input[type=password]", os.getenv("DEMO_PASSWORD") or DEFAULT_DEMO_PASSWORD)
     page.click("button:has-text('Login')")
     expect(page.get_by_text("Logout")).to_be_visible()
 
