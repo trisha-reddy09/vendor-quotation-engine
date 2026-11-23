@@ -60,4 +60,21 @@ export const api = {
     apiFetch("/vendors/", { method: "POST", body: JSON.stringify(data) }),
   deleteVendor: (id) => apiFetch(`/vendors/${id}`, { method: "DELETE" }),
   quoteComparison: async () => (await apiFetch("/quotes/comparison")).map(toQuote),
+  // weights: {price, lead_time, payment_terms, validity}; omitted keys use server defaults
+  rankedQuotes: async (weights) => {
+    const data = await apiFetch(`/rankings/quotes${weightQuery(weights)}`);
+    return { ...data, results: data.results.map(toQuote) };
+  },
+  rankedVendors: async (weights) => {
+    const data = await apiFetch(`/rankings/vendors${weightQuery(weights)}`);
+    return { ...data, results: data.results.map(toQuote) };
+  },
 };
+
+function weightQuery(weights) {
+  if (!weights) return "";
+  const params = new URLSearchParams();
+  Object.entries(weights).forEach(([k, v]) => v != null && params.set(k, String(v)));
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}

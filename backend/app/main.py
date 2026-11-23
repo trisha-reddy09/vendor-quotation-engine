@@ -3,12 +3,12 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routes import quotes, rfq, vendors
+from app.routes import quotes, rankings, rfq, vendors
 
 app = FastAPI(
     title="Vendor Quotation Engine API",
-    version="0.4.0",
-    description="Intelligent Procurement microservice: vendors, quotes and RFQ ingestion.",
+    version="0.5.0",
+    description="Intelligent Procurement microservice: vendors, quotes, RFQ ingestion and vendor ranking.",
 )
 
 # The Next.js dashboard runs on another port, so the browser needs CORS
@@ -34,3 +34,4 @@ def health_check():
 app.include_router(vendors.router)
 app.include_router(quotes.router)
 app.include_router(rfq.router)
+app.include_router(rankings.router)

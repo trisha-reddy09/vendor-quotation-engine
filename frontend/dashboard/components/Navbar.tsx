@@ -6,6 +6,7 @@ const links = [
   { href: "/", label: "Dashboard" },
   { href: "/vendors", label: "Vendor List" },
   { href: "/quote-comparison", label: "Quote Comparison" },
+  { href: "/rankings", label: "Vendor Rankings" },
 ];
 
 export default function Navbar() {
