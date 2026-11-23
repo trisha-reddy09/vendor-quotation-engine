@@ -5,6 +5,7 @@ import { api } from "../../src/lib/api";
 import { useApi } from "../../src/lib/useApi";
 import { formatRupees } from "../../src/lib/formatters";
 import ExtractionReview from "../../components/ExtractionReview";
+import { can, useUser } from "../../src/lib/auth";
 
 type Extraction = {
   extraction_id: number;
@@ -65,6 +66,7 @@ const LOG_STYLE = {
 export default function ExtractionPage() {
   const setup = useApi(loadSetup);
   const logs = useApi(api.extractionLogs);
+  const user = useUser();
   const [useLlm, setUseLlm] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<Extraction | null>(null);
@@ -91,6 +93,9 @@ export default function ExtractionPage() {
   }
 
   const status = setup.data?.status;
+  if (!can(user, "write")) {
+    return <p className="p-6 text-sm text-slate-600">AI extraction is available to procurement and admin users only.</p>;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 p-6 text-slate-800">

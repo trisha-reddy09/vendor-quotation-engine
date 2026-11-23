@@ -1,14 +1,20 @@
 import os
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routes import extraction, performance, quotes, rankings, rfq, rfqs, vendors
+from app.routes import auth, extraction, performance, quotes, rankings, rfq, rfqs, vendors
+from app.security import APPROVER_ROLES, WRITE_ROLES, authorize
 
 app = FastAPI(
     title="Vendor Quotation Engine API",
-    version="0.9.0",
-    description="Intelligent Procurement microservice: vendors, quotes, RFQ ingestion and vendor ranking.",
+    version="0.11.0",
+    description=(
+        "Intelligent Procurement microservice: vendors, quotes, RFQs, vendor ranking and local-AI PDF "
+        "extraction.\n\nSign in with **POST /auth/login** (or the Authorize button) - every endpoint except "
+        "`/health` and `/auth/login` needs a bearer token. Any role may read; `admin` and `procurement` may "
+        "change data; `admin` and `executive` may award RFQs; only `admin` manages users."
+    ),
 )
 
 # The Next.js dashboard runs on another port, so the browser needs CORS
@@ -31,10 +37,15 @@ def health_check():
     return {"status": "ok"}
 
 
-app.include_router(vendors.router)
-app.include_router(quotes.router)
-app.include_router(rfq.router)
-app.include_router(rankings.router)
-app.include_router(performance.router)
-app.include_router(rfqs.router)
-app.include_router(extraction.router)
+# Read for every signed-in user; create/update/delete only for WRITE_ROLES.
+protected = [Depends(authorize(WRITE_ROLES))]
+
+app.include_router(auth.router)
+app.include_router(vendors.router, dependencies=protected)
+app.include_router(quotes.router, dependencies=protected)
+app.include_router(rfq.router, dependencies=protected)
+app.include_router(rankings.router, dependencies=protected)
+app.include_router(performance.router, dependencies=protected)
+app.include_router(rfqs.router, dependencies=protected)
+app.include_router(rfqs.approvals, dependencies=[Depends(authorize(APPROVER_ROLES))])
+app.include_router(extraction.router, dependencies=protected)

@@ -7,6 +7,7 @@ import { api } from "../../../src/lib/api";
 import { useApi } from "../../../src/lib/useApi";
 import { formatDate, formatRupees } from "../../../src/lib/formatters";
 import { ErrorBox, Loading } from "../../../components/StatusMessage";
+import { can, useUser } from "../../../src/lib/auth";
 
 const STATUS_STYLE: Record<string, string> = {
   draft: "bg-slate-100 text-slate-700",
@@ -41,6 +42,7 @@ export default function RFQDetailPage() {
   const { data, error, loading, reload } = useApi(loader);
   const [quote, setQuote] = useState(EMPTY_QUOTE);
   const [msg, setMsg] = useState("");
+  const user = useUser();
 
   async function addQuote(e: FormEvent) {
     e.preventDefault();
@@ -156,7 +158,7 @@ export default function RFQDetailPage() {
                   <td className="px-4 py-2.5 text-right">
                     {isAwarded ? (
                       <span className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white">Awarded</span>
-                    ) : rfq.status === "open" || rfq.status === "closed" ? (
+                    ) : (rfq.status === "open" || rfq.status === "closed") && can(user, "approve") ? (
                       <button onClick={() => award(r)} className="rounded bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-900">
                         Award
                       </button>
@@ -170,7 +172,7 @@ export default function RFQDetailPage() {
         {results.length === 0 && <p className="p-6 text-center text-slate-500">No quotes received yet.</p>}
       </div>
 
-      {rfq.status === "open" && (
+      {rfq.status === "open" && can(user, "write") && (
         <form onSubmit={addQuote} className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-indigo-200 bg-white p-4 shadow-sm md:grid-cols-7">
           <select required value={quote.vendor_id} onChange={(e) => setQuote({ ...quote, vendor_id: e.target.value })} className={input}>
             <option value="">Vendor...</option>

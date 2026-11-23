@@ -5,6 +5,7 @@ import { api } from "../../src/lib/api";
 import { useApi } from "../../src/lib/useApi";
 import { formatDate, formatRupees } from "../../src/lib/formatters";
 import { ErrorBox, Loading } from "../../components/StatusMessage";
+import { can, useUser } from "../../src/lib/auth";
 
 type RFQRow = {
   id: number;
@@ -30,6 +31,7 @@ const STATUS_STYLE: Record<string, string> = {
 
 export default function RFQListPage() {
   const { data, error, loading, reload } = useApi(api.rfqs);
+  const user = useUser();
   if (loading && !data) return <Loading />;
   if (error) return <ErrorBox message={error} onRetry={reload} />;
   const rfqs: RFQRow[] = data || [];
@@ -43,9 +45,9 @@ export default function RFQListPage() {
             Each RFQ collects quotes for the same items, so vendors are ranked like-for-like.
           </p>
         </div>
-        <Link href="/rfqs/new" className="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800">
+        {can(user, "write") && <Link href="/rfqs/new" className="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800">
           + New RFQ
-        </Link>
+        </Link>}
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

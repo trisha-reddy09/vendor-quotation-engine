@@ -7,6 +7,7 @@ import { api } from "../../../src/lib/api";
 import { useApi } from "../../../src/lib/useApi";
 import { formatDate, formatRupees } from "../../../src/lib/formatters";
 import { ErrorBox, Loading } from "../../../components/StatusMessage";
+import { can, useUser } from "../../../src/lib/auth";
 
 type Delivery = {
   id: number;
@@ -54,6 +55,7 @@ export default function VendorDetailPage() {
 
   const [form, setForm] = useState(EMPTY);
   const [formError, setFormError] = useState("");
+  const user = useUser();
 
   async function addDelivery(e: FormEvent) {
     e.preventDefault();
@@ -145,7 +147,7 @@ export default function VendorDetailPage() {
         {deliveries.length === 0 && <p className="p-6 text-center text-slate-500">No deliveries recorded yet.</p>}
       </div>
 
-      <form
+      {can(user, "write") && <form
         onSubmit={addDelivery}
         className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-indigo-200 bg-white p-4 shadow-sm md:grid-cols-4 xl:grid-cols-8"
       >
@@ -161,7 +163,7 @@ export default function VendorDetailPage() {
         <input placeholder="Notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="rounded border px-2 py-1.5 text-sm" />
         <button className="rounded bg-indigo-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-800">Add delivery</button>
         {formError && <p className="col-span-full text-sm text-red-600">{formError}</p>}
-      </form>
+      </form>}
 
       <h2 className="mb-3 mt-8 text-lg font-bold">Quotations from this vendor</h2>
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
