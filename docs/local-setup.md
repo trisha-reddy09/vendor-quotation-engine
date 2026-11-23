@@ -87,3 +87,14 @@ Every API endpoint except `/health` and `/auth/login` needs a bearer token.
 | procurement | everything | vendors, quotes, deliveries, RFQs, AI extraction, ranking profiles |
 | executive | everything | award RFQs |
 | sales | everything | nothing (read-only) |
+
+## 12. Multi-tenancy (Sprint 12)
+Each subscriber company is a **tenant**. Every business table has `tenant_id`, and
+PostgreSQL row-level security policies only return rows whose `tenant_id` matches the
+session setting `app.tenant_id`. API requests run as the restricted role `vqe_app`
+(superusers bypass RLS), on a connection pinned for the whole request.
+
+* New companies sign up at `/signup` (14-day Professional trial).
+* Plans live in the `plans` table; features are enforced with `require_feature()`
+  (402 Payment Required when the plan lacks a feature, or when a trial has ended).
+* Seeds load into tenant 1 (`python -m scripts.migrate --seed`).

@@ -5,7 +5,7 @@ INSERT INTO rfqs (rfq_number, title, description, status, due_date) VALUES
      'Core i7 / 16 GB / 512 GB SSD, 3-year onsite warranty, USB-C docks', 'open', '2026-08-14'),
     ('RFQ-2026-015', 'Managed network switches for branch office',
      '24-port gigabit PoE managed switches with rack kits', 'open', '2026-08-16')
-ON CONFLICT (rfq_number) DO NOTHING;
+ON CONFLICT (tenant_id, rfq_number) DO NOTHING;
 
 INSERT INTO rfq_items (rfq_id, description, quantity, unit, target_price)
 SELECT r.id, i.description, i.qty, i.unit, i.target
@@ -35,7 +35,7 @@ WHERE q.rfq_id IS NULL
 INSERT INTO rfqs (rfq_number, title, description, status, due_date) VALUES
     ('RFQ-2026-017', 'Rugged tablets for warehouse',
      '10-inch IP67 Android tablets with vehicle mounts for forklift drivers', 'open', '2026-09-30')
-ON CONFLICT (rfq_number) DO NOTHING;
+ON CONFLICT (tenant_id, rfq_number) DO NOTHING;
 
 INSERT INTO rfq_items (rfq_id, description, quantity, unit, target_price)
 SELECT r.id, i.description, i.qty, 'nos', i.target

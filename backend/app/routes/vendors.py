@@ -2,9 +2,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import get_db
 from app.schemas import VendorCreate
 from app.errors import not_found, conflict
+from app.security import get_tenant_db
 
 
 router = APIRouter(
@@ -34,7 +34,7 @@ def _vendor_name_taken(
 
 
 @router.get("/")
-def get_vendors(db: Session = Depends(get_db)):
+def get_vendors(db: Session = Depends(get_tenant_db)):
     rows = db.execute(
         text(
             """
@@ -57,7 +57,7 @@ def get_vendors(db: Session = Depends(get_db)):
 @router.get("/{vendor_id}")
 def get_vendor(
     vendor_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_tenant_db)
 ):
     row = db.execute(
         text(
@@ -83,7 +83,7 @@ def get_vendor(
 
 
 @router.get("/{vendor_id}/quotes")
-def get_vendor_quotes(vendor_id: int, db: Session = Depends(get_db)):
+def get_vendor_quotes(vendor_id: int, db: Session = Depends(get_tenant_db)):
     """All quotations sent by one vendor, newest first."""
     if db.execute(text("SELECT 1 FROM vendors WHERE id = :id"), {"id": vendor_id}).first() is None:
         raise not_found("Vendor", vendor_id)
@@ -105,7 +105,7 @@ def get_vendor_quotes(vendor_id: int, db: Session = Depends(get_db)):
 @router.post("/", status_code=201)
 def create_vendor(
     vendor: VendorCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_tenant_db)
 ):
     # Check for duplicate vendor name
     if _vendor_name_taken(db, vendor.vendor_name):
@@ -147,7 +147,7 @@ def create_vendor(
 def update_vendor(
     vendor_id: int,
     vendor: VendorCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_tenant_db)
 ):
     # Check whether vendor exists
     existing = db.execute(
@@ -206,7 +206,7 @@ def update_vendor(
 @router.delete("/{vendor_id}")
 def delete_vendor(
     vendor_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_tenant_db)
 ):
     existing = db.execute(
         text("SELECT id FROM vendors WHERE id = :vendor_id"),

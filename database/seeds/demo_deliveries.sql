@@ -30,4 +30,4 @@ FROM (VALUES
     ('TechNova Distributors',    'PO-2663', '2026-07-20', '2026-08-04', NULL,          35, 0, 'In transit')
 ) AS d(vendor_name, po, ordered, promised, delivered, units, defects, notes)
 JOIN vendors v ON LOWER(v.vendor_name) = LOWER(d.vendor_name)
-ON CONFLICT (po_number) DO NOTHING;
+ON CONFLICT (tenant_id, po_number) DO NOTHING;

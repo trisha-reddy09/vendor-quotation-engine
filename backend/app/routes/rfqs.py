@@ -13,10 +13,9 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import get_db
 from app.errors import bad_request, conflict, not_found
 from app.routes.rankings import load_quotes, weight_params
-from app.security import get_current_user
+from app.security import get_current_user, get_tenant_db
 from app.services.normalizer import normalize_payment_terms
 from app.services.ranking import rank_quotes
 
@@ -93,7 +92,7 @@ def _get_rfq(db: Session, rfq_id: int) -> dict:
 
 
 @router.get("/")
-def list_rfqs(db: Session = Depends(get_db)):
+def list_rfqs(db: Session = Depends(get_tenant_db)):
     """All RFQs with item, invitation and quote counts, newest first."""
     return db.execute(text("""
         SELECT r.id, r.rfq_number, r.title, r.status, r.due_date, r.awarded_quote_id,
@@ -112,7 +111,7 @@ def list_rfqs(db: Session = Depends(get_db)):
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
-def create_rfq(rfq: RFQIn, db: Session = Depends(get_db)):
+def create_rfq(rfq: RFQIn, db: Session = Depends(get_tenant_db)):
     """Create an RFQ with its line items and invited vendors in one transaction."""
     if db.execute(text("SELECT 1 FROM rfqs WHERE rfq_number = :n"), {"n": rfq.rfq_number}).first():
         raise conflict(f"RFQ {rfq.rfq_number} already exists")
@@ -139,7 +138,7 @@ def create_rfq(rfq: RFQIn, db: Session = Depends(get_db)):
 
 
 @router.get("/{rfq_id}")
-def get_rfq(rfq_id: int, db: Session = Depends(get_db)):
+def get_rfq(rfq_id: int, db: Session = Depends(get_tenant_db)):
     """One RFQ with its items, invited vendors (and whether each has quoted) and quotes."""
     rfq = _get_rfq(db, rfq_id)
     rfq["items"] = db.execute(
@@ -157,7 +156,7 @@ def get_rfq(rfq_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/{rfq_id}/status")
-def set_status(rfq_id: int, body: StatusIn, db: Session = Depends(get_db)):
+def set_status(rfq_id: int, body: StatusIn, db: Session = Depends(get_tenant_db)):
     """Open, close or cancel an RFQ. Use /award to mark it awarded."""
     rfq = _get_rfq(db, rfq_id)
     if body.status == "awarded":
@@ -170,7 +169,7 @@ def set_status(rfq_id: int, body: StatusIn, db: Session = Depends(get_db)):
 
 
 @router.post("/{rfq_id}/quotes", status_code=status.HTTP_201_CREATED)
-def add_rfq_quote(rfq_id: int, quote: RFQQuoteIn, db: Session = Depends(get_db)):
+def add_rfq_quote(rfq_id: int, quote: RFQQuoteIn, db: Session = Depends(get_tenant_db)):
     """Record a vendor's quotation against this RFQ. The vendor must have been invited."""
     rfq = _get_rfq(db, rfq_id)
     if rfq["status"] != "open":
@@ -198,7 +197,7 @@ def add_rfq_quote(rfq_id: int, quote: RFQQuoteIn, db: Session = Depends(get_db))
 
 
 @router.get("/{rfq_id}/ranking")
-def rank_rfq(rfq_id: int, weights: dict = Depends(weight_params), db: Session = Depends(get_db)):
+def rank_rfq(rfq_id: int, weights: dict = Depends(weight_params), db: Session = Depends(get_tenant_db)):
     """Rank only the quotes that answer this RFQ (like-for-like comparison)."""
     rfq = _get_rfq(db, rfq_id)
     ranked = [r.as_dict() for r in rank_quotes(load_quotes(db, rfq_id), weights)]
@@ -211,7 +210,7 @@ def rank_rfq(rfq_id: int, weights: dict = Depends(weight_params), db: Session = 
 
 
 @approvals.post("/{rfq_id}/award")
-def award_rfq(rfq_id: int, body: AwardIn, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+def award_rfq(rfq_id: int, body: AwardIn, user: dict = Depends(get_current_user), db: Session = Depends(get_tenant_db)):
     """Award the RFQ to one of its quotes and close it."""
     rfq = _get_rfq(db, rfq_id)
     if rfq["status"] in ("awarded", "cancelled"):

@@ -46,11 +46,16 @@ def apply_migrations(conn) -> list[str]:
     return applied
 
 
-def apply_seeds(conn) -> list[str]:
+def apply_seeds(conn, tenant_id: int = 1) -> list[str]:
+    """Demo data belongs to tenant 1. tenant_id columns default to app.tenant_id (migration 009)."""
     loaded = []
     for path in sorted(SEEDS_DIR.glob("*.sql")):
         with conn.transaction():
             with conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)", (str(tenant_id),))
+                # Run as the restricted role so row-level security scopes every
+                # lookup and insert in the seed files to this tenant.
+                cur.execute("SET LOCAL ROLE vqe_app")
                 cur.execute(path.read_text(encoding="utf-8"))
         loaded.append(path.name)
     return loaded

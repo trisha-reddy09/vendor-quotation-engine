@@ -7,9 +7,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import get_db
 from app.errors import bad_request, conflict, not_found
 from app.services.ranking import DEFAULT_WEIGHTS, normalise_weights, rank_quotes, rank_vendors
+from app.security import get_tenant_db, require_feature
 
 router = APIRouter(prefix="/rankings", tags=["Rankings"])
 
@@ -65,14 +65,14 @@ PROFILE_COLUMNS = ("id, name, description, price_weight, lead_time_weight, payme
 
 
 @router.get("/profiles")
-def list_profiles(db: Session = Depends(get_db)):
+def list_profiles(db: Session = Depends(get_tenant_db)):
     """Saved weight presets, e.g. 'Cost saver' or 'Urgent delivery'."""
     rows = db.execute(text(f"SELECT {PROFILE_COLUMNS} FROM ranking_profiles ORDER BY id")).mappings().all()
     return [{k: (float(v) if k.endswith("_weight") else v) for k, v in r.items()} for r in rows]
 
 
-@router.post("/profiles", status_code=201)
-def create_profile(profile: ProfileIn, db: Session = Depends(get_db)):
+@router.post("/profiles", status_code=201, dependencies=[Depends(require_feature("custom_profiles"))])
+def create_profile(profile: ProfileIn, db: Session = Depends(get_tenant_db)):
     """Save the current slider positions as a named preset."""
     weights = [profile.price_weight, profile.lead_time_weight, profile.payment_terms_weight,
                profile.validity_weight, profile.reliability_weight]
@@ -95,7 +95,7 @@ def create_profile(profile: ProfileIn, db: Session = Depends(get_db)):
 
 
 @router.delete("/profiles/{profile_id}")
-def delete_profile(profile_id: int, db: Session = Depends(get_db)):
+def delete_profile(profile_id: int, db: Session = Depends(get_tenant_db)):
     row = db.execute(text("DELETE FROM ranking_profiles WHERE id = :id RETURNING id"), {"id": profile_id}).first()
     if row is None:
         raise not_found("Ranking profile", profile_id)
@@ -110,14 +110,14 @@ def get_default_weights():
 
 
 @router.get("/quotes")
-def get_ranked_quotes(weights: dict = Depends(weight_params), db: Session = Depends(get_db)):
+def get_ranked_quotes(weights: dict = Depends(weight_params), db: Session = Depends(get_tenant_db)):
     """Every quotation scored 0-100 per criterion and ranked best first."""
     ranked = rank_quotes(load_quotes(db), weights)
     return {"weights": weights, "results": [r.as_dict() for r in ranked]}
 
 
 @router.get("/vendors")
-def get_ranked_vendors(weights: dict = Depends(weight_params), db: Session = Depends(get_db)):
+def get_ranked_vendors(weights: dict = Depends(weight_params), db: Session = Depends(get_tenant_db)):
     """One row per vendor (its best quote), ranked best first. Row 1 is the recommendation."""
     rows = rank_vendors(load_quotes(db), weights)
     return {
