@@ -11,6 +11,8 @@ from app.services.normalizer import (
     ("Net 45 days", "NET 45", 45),
     ("NET30", "NET 30", 30),
     ("30 days credit", "NET 30", 30),
+    ("Payment within 45 days of invoice", "NET 45", 45),
+    ("Net 30 days from date of invoice", "NET 30", 30),
     ("COD", "IMMEDIATE", 0),
     ("Advance", "ADVANCE", -30),
     (None, None, None),

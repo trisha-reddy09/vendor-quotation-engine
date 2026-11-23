@@ -125,8 +125,11 @@ def normalize_payment_terms(value) -> Optional[str]:
     if net_match:
         return f"NET {net_match.group(1)}"
 
-    # "30 days credit", "45 days from invoice"
-    credit_match = re.search(r"(\d+)\s*days?\s*(credit|from invoice|after invoice)", lowered)
+    # "30 days credit", "45 days from invoice", "within 45 days of invoice"
+    credit_match = re.search(
+        r"(\d+)\s*days?\s*(?:credit|(?:of|from|after)\s+(?:the\s+)?(?:date\s+of\s+)?invoice)",
+        lowered,
+    )
 
     if credit_match:
         return f"NET {credit_match.group(1)}"
