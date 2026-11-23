@@ -38,3 +38,5 @@ coverage/
 
 # Local history
 .history/
+# Sprint report drafts (PDF/DOCX + screenshots)
+sprint-reports/

@@ -2,12 +2,21 @@
 "use client";
 
 import { useState } from "react";
-import { quotes, vendors } from "../../src/data/mockData";
-import { formatRupees } from "../../src/lib/formatters";
-
-const PAYMENT_TERMS = ["Net-30", "Net-45", "Advance"];
+import { api } from "../../src/lib/api";
+import { useApi } from "../../src/lib/useApi";
+import { formatRupees, formatDate } from "../../src/lib/formatters";
+import { ErrorBox, Loading } from "../../components/StatusMessage";
 
 export default function QuoteComparisonPage() {
+  // Live data: GET /quotes/comparison (quotes joined with vendor names)
+  const { data, error, loading, reload } = useApi(api.quoteComparison);
+  const quotes = data || [];
+
+  // Filter options come from the data instead of a hard-coded list
+  const PAYMENT_TERMS = [...new Set(quotes.map((q) => q.payment_terms).filter(Boolean))].sort();
+  const vendors = [...new Map(quotes.map((q) => [q.vendor_id, { id: q.vendor_id, vendor_name: q.vendor_name }])).values()]
+    .sort((a, b) => a.vendor_name.localeCompare(b.vendor_name));
+
   const [sortKey, setSortKey] = useState("total_amount");
   const [sortDir, setSortDir] = useState("asc");
   const [paymentFilter, setPaymentFilter] = useState("All");
@@ -35,11 +44,12 @@ export default function QuoteComparisonPage() {
   );
 
   // Sort filtered quotes
-  const sortedQuotes = [...filteredQuotes].sort((a, b) =>
-    sortDir === "asc"
-      ? a[sortKey] - b[sortKey]
-      : b[sortKey] - a[sortKey]
-  );
+  // Missing values always go to the bottom, whatever the direction
+  const sortedQuotes = [...filteredQuotes].sort((a, b) => {
+    if (a[sortKey] == null) return 1;
+    if (b[sortKey] == null) return -1;
+    return sortDir === "asc" ? a[sortKey] - b[sortKey] : b[sortKey] - a[sortKey];
+  });
 
   // Summary values
   const hasResults = sortedQuotes.length > 0;
@@ -49,7 +59,7 @@ export default function QuoteComparisonPage() {
     : null;
 
   const shortestLead = hasResults
-    ? Math.min(...sortedQuotes.map((q) => q.lead_time_days))
+    ? Math.min(...sortedQuotes.map((q) => q.lead_time_days).filter((d) => d != null))
     : null;
 
   function arrow(key) {
@@ -65,8 +75,12 @@ export default function QuoteComparisonPage() {
       </h1>
 
       <p className="mb-6 text-sm text-slate-500">
-        Compare quotations from different vendors and find the best deal.
+        Compare quotations from different vendors and find the best deal. Live data from{" "}
+        <code className="rounded bg-slate-200 px-1">GET /quotes/comparison</code>.
       </p>
+
+      {loading && !data && <Loading />}
+      {error && <ErrorBox message={error} onRetry={reload} />}
 
       {/* Filters */}
       <div className="mb-6 flex flex-wrap items-end gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -166,7 +180,7 @@ export default function QuoteComparisonPage() {
       </div>
 
       {/* Table or Empty Message */}
-      {!hasResults ? (
+      {!data ? null : !hasResults ? (
         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500 shadow-sm">
           No quotes match these filters.
         </div>
@@ -233,7 +247,7 @@ export default function QuoteComparisonPage() {
                     </td>
 
                     <td className="min-w-[120px] whitespace-nowrap px-4 py-4">
-                      {q.quote_date.split("-").reverse().join("-")}
+                      {formatDate(q.quote_date)}
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-4 font-semibold text-slate-800">
