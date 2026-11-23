@@ -13,6 +13,18 @@ router = APIRouter(
 )
 
 
+def _gst_taken(db: Session, gst_number, ignore_vendor_id: int = None) -> bool:
+    """A GSTIN identifies one business, so two vendors may not share it (migration 007)."""
+    if not gst_number:
+        return False
+    sql = "SELECT 1 FROM vendors WHERE UPPER(gst_number) = :g"
+    params = {"g": gst_number.upper()}
+    if ignore_vendor_id is not None:
+        sql += " AND id <> :ignore_id"
+        params["ignore_id"] = ignore_vendor_id
+    return db.execute(text(sql), params).first() is not None
+
+
 def _vendor_name_taken(
     db: Session,
     vendor_name: str,
@@ -112,6 +124,8 @@ def create_vendor(
         raise conflict(
             f"A vendor named '{vendor.vendor_name}' already exists"
         )
+    if _gst_taken(db, vendor.gst_number):
+        raise conflict(f"GST number {vendor.gst_number} is already registered to another vendor")
 
     row = db.execute(
         text(
@@ -167,6 +181,9 @@ def update_vendor(
         raise conflict(
             f"A vendor named '{vendor.vendor_name}' already exists"
         )
+
+    if _gst_taken(db, vendor.gst_number, ignore_vendor_id=vendor_id):
+        raise conflict(f"GST number {vendor.gst_number} is already registered to another vendor")
 
     row = db.execute(
         text(
