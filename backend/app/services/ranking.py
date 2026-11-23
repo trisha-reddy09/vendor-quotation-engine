@@ -15,6 +15,17 @@ If every quote has the same value the criterion cannot tell them apart and
 everyone gets 100. A missing value scores 0 and produces a warning, so a vendor
 cannot win by leaving fields blank.
 
+Reliability (Sprint 7) comes from the vendor's delivery history:
+
+    reliability index = 100 * (0.6 * on-time rate + 0.4 * quality)
+    quality           = max(0, 1 - defect rate / 5%)       (5% defects or more -> 0)
+
+The reliability index is already an absolute 0-100 measure, so it is used
+as-is instead of being min-max scaled: a vendor that is late half the time
+should not score 100 just because everyone else is even worse.
+A vendor with no completed deliveries gets a neutral 50 for this criterion
+(with a warning) so new suppliers are neither rewarded nor punished.
+
 Payment terms are converted to "credit days" first (NET 45 -> 45,
 immediate -> 0, advance -> -30) because a longer credit period lets us sell the
 hardware before paying for it.
@@ -32,10 +43,11 @@ from app.services.normalizer import credit_days
 
 # Default importance of each criterion. Procurement can override these per request.
 DEFAULT_WEIGHTS: dict[str, float] = {
-    "price": 0.45,
-    "lead_time": 0.25,
-    "payment_terms": 0.20,
-    "validity": 0.10,
+    "price": 0.40,
+    "lead_time": 0.20,
+    "payment_terms": 0.15,
+    "validity": 0.05,
+    "reliability": 0.20,
 }
 
 # Criterion -> (field read from the quote, True if a higher value is better)
@@ -44,7 +56,26 @@ CRITERIA: dict[str, tuple[str, bool]] = {
     "lead_time": ("lead_time_days", False),
     "payment_terms": ("credit_days", True),
     "validity": ("validity_days", True),
+    "reliability": ("reliability_index", True),
 }
+
+# Score given when a value is missing. Unknown history is neutral; a missing
+# price or lead time is penalised so blank fields cannot win.
+MISSING_SCORE: dict[str, float] = {"reliability": 50.0}
+
+# Criteria whose values are already on an absolute 0-100 scale.
+ABSOLUTE: set[str] = {"reliability"}
+
+ON_TIME_SHARE = 0.6
+DEFECT_CEILING = 0.05  # 5% defective units or worse earns no quality points
+
+
+def reliability_index(on_time_rate: Optional[float], defect_rate: Optional[float]) -> Optional[float]:
+    """0-100 index from delivery history; None when the vendor has no history."""
+    if on_time_rate is None:
+        return None
+    quality = max(0.0, 1 - float(defect_rate or 0) / DEFECT_CEILING)
+    return 100.0 * (ON_TIME_SHARE * float(on_time_rate) + (1 - ON_TIME_SHARE) * quality)
 
 # Annual cost of money used to show the "effective cost" of a credit period.
 ANNUAL_INTEREST_RATE = 0.12
@@ -135,6 +166,7 @@ def rank_quotes(quotes: Iterable[dict[str, Any]],
             "lead_time_days": _number(q.get("lead_time_days")),
             "credit_days": _number(credit_days(q.get("payment_terms"))),
             "validity_days": _number(q.get("validity_days")),
+            "reliability_index": reliability_index(q.get("on_time_rate"), q.get("defect_rate")),
         }
         prepared.append((q, values))
 
@@ -149,11 +181,19 @@ def rank_quotes(quotes: Iterable[dict[str, Any]],
         scores, warnings = {}, []
         for criterion, (fname, higher_better) in CRITERIA.items():
             low, high = ranges[fname]
+            if values[fname] is None and criterion in MISSING_SCORE:
+                scores[criterion] = MISSING_SCORE[criterion]
+                warnings.append(f"no delivery history - neutral {criterion} score")
+                continue
+            if criterion in ABSOLUTE:
+                scores[criterion] = values[fname]
+                continue
             scores[criterion] = criterion_score(values[fname], low, high, higher_better)
             if values[fname] is None:
                 warnings.append(f"{criterion.replace('_', ' ')} is missing or unreadable - scored 0")
         total = sum(w[c] * s for c, s in scores.items())
         q["credit_days"] = None if values["credit_days"] is None else int(values["credit_days"])
+        q["reliability_index"] = None if values["reliability_index"] is None else round(values["reliability_index"], 1)
         ranked.append(RankedQuote(
             quote=q,
             scores=scores,

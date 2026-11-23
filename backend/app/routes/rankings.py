@@ -15,9 +15,11 @@ router = APIRouter(prefix="/rankings", tags=["Rankings"])
 
 QUOTES_SQL = """
     SELECT q.id, q.vendor_id, v.vendor_name, q.quote_number, q.quote_date,
-           q.total_amount, q.payment_terms, q.lead_time_days, q.validity_days
+           q.total_amount, q.payment_terms, q.lead_time_days, q.validity_days,
+           p.on_time_rate, p.defect_rate, p.deliveries
     FROM quotes q
     JOIN vendors v ON v.id = q.vendor_id
+    LEFT JOIN vendor_performance p ON p.vendor_id = q.vendor_id
 """
 
 
@@ -26,9 +28,11 @@ def weight_params(
     lead_time: Optional[float] = Query(None, ge=0, description=f"Weight for lead time (default {DEFAULT_WEIGHTS['lead_time']})"),
     payment_terms: Optional[float] = Query(None, ge=0, description=f"Weight for payment terms (default {DEFAULT_WEIGHTS['payment_terms']})"),
     validity: Optional[float] = Query(None, ge=0, description=f"Weight for quote validity (default {DEFAULT_WEIGHTS['validity']})"),
+    reliability: Optional[float] = Query(None, ge=0, description=f"Weight for delivery history (default {DEFAULT_WEIGHTS['reliability']})"),
 ) -> dict[str, float]:
     """Optional query parameters shared by the ranking endpoints."""
-    raw = {"price": price, "lead_time": lead_time, "payment_terms": payment_terms, "validity": validity}
+    raw = {"price": price, "lead_time": lead_time, "payment_terms": payment_terms,
+           "validity": validity, "reliability": reliability}
     try:
         return normalise_weights({k: v for k, v in raw.items() if v is not None})
     except ValueError as exc:
@@ -49,9 +53,11 @@ class ProfileIn(BaseModel):
     lead_time_weight: float = Field(25, ge=0, le=100)
     payment_terms_weight: float = Field(20, ge=0, le=100)
     validity_weight: float = Field(10, ge=0, le=100)
+    reliability_weight: float = Field(20, ge=0, le=100)
 
 
-PROFILE_COLUMNS = "id, name, description, price_weight, lead_time_weight, payment_terms_weight, validity_weight"
+PROFILE_COLUMNS = ("id, name, description, price_weight, lead_time_weight, payment_terms_weight, "
+                   "validity_weight, reliability_weight")
 
 
 @router.get("/profiles")
@@ -64,7 +70,8 @@ def list_profiles(db: Session = Depends(get_db)):
 @router.post("/profiles", status_code=201)
 def create_profile(profile: ProfileIn, db: Session = Depends(get_db)):
     """Save the current slider positions as a named preset."""
-    weights = [profile.price_weight, profile.lead_time_weight, profile.payment_terms_weight, profile.validity_weight]
+    weights = [profile.price_weight, profile.lead_time_weight, profile.payment_terms_weight,
+               profile.validity_weight, profile.reliability_weight]
     if sum(weights) == 0:
         raise bad_request("At least one weight must be greater than zero", field="weights")
     exists = db.execute(text("SELECT 1 FROM ranking_profiles WHERE LOWER(name) = LOWER(:n)"),
@@ -73,9 +80,9 @@ def create_profile(profile: ProfileIn, db: Session = Depends(get_db)):
         raise conflict(f"A profile named '{profile.name}' already exists")
     row = db.execute(
         text(f"""INSERT INTO ranking_profiles (name, description, price_weight, lead_time_weight,
-                                                payment_terms_weight, validity_weight)
+                                                payment_terms_weight, validity_weight, reliability_weight)
                  VALUES (:name, :description, :price_weight, :lead_time_weight,
-                         :payment_terms_weight, :validity_weight)
+                         :payment_terms_weight, :validity_weight, :reliability_weight)
                  RETURNING {PROFILE_COLUMNS}"""),
         {**profile.model_dump(), "name": profile.name.strip()},
     ).mappings().first()

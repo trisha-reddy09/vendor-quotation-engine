@@ -6,7 +6,7 @@ import { useApi } from "../../src/lib/useApi";
 import { formatRupees } from "../../src/lib/formatters";
 import { ErrorBox, Loading } from "../../components/StatusMessage";
 
-type Criterion = "price" | "lead_time" | "payment_terms" | "validity";
+type Criterion = "price" | "lead_time" | "payment_terms" | "validity" | "reliability";
 type Weights = Record<Criterion, number>;
 
 type Ranked = {
@@ -21,6 +21,7 @@ type Ranked = {
   credit_days: number | null;
   lead_time_days: number | null;
   validity_days: number | null;
+  reliability_index: number | null;
   scores: Weights;
   total_score: number;
   effective_cost: number | null;
@@ -36,6 +37,7 @@ type Profile = {
   lead_time_weight: number;
   payment_terms_weight: number;
   validity_weight: number;
+  reliability_weight: number;
 };
 
 const CRITERIA: { key: Criterion; label: string; colour: string; help: string }[] = [
@@ -43,9 +45,10 @@ const CRITERIA: { key: Criterion; label: string; colour: string; help: string }[
   { key: "lead_time", label: "Lead time", colour: "bg-teal-500", help: "Faster delivery" },
   { key: "payment_terms", label: "Payment terms", colour: "bg-amber-500", help: "Longer credit period" },
   { key: "validity", label: "Validity", colour: "bg-rose-400", help: "Quote stays valid longer" },
+  { key: "reliability", label: "Reliability", colour: "bg-sky-500", help: "On-time, low-defect history" },
 ];
 
-const DEFAULT_WEIGHTS: Weights = { price: 45, lead_time: 25, payment_terms: 20, validity: 10 };
+const DEFAULT_WEIGHTS: Weights = { price: 40, lead_time: 20, payment_terms: 15, validity: 5, reliability: 20 };
 
 function profileWeights(p: Profile): Weights {
   return {
@@ -53,6 +56,7 @@ function profileWeights(p: Profile): Weights {
     lead_time: p.lead_time_weight,
     payment_terms: p.payment_terms_weight,
     validity: p.validity_weight,
+    reliability: p.reliability_weight,
   };
 }
 
@@ -104,6 +108,7 @@ export default function RankingsPage() {
         lead_time_weight: weights.lead_time,
         payment_terms_weight: weights.payment_terms,
         validity_weight: weights.validity,
+        reliability_weight: weights.reliability,
       });
       setProfileName("");
       setMessage(`Saved profile "${profileName.trim()}"`);
@@ -264,6 +269,7 @@ export default function RankingsPage() {
                 <th className="px-3 py-3">Amount</th>
                 <th className="px-3 py-3">Lead</th>
                 <th className="px-3 py-3">Terms</th>
+                <th className="px-3 py-3">Reliability</th>
                 <th className="px-3 py-3 w-[260px]">Score breakdown</th>
                 <th className="px-3 py-3">Score</th>
               </tr>
@@ -284,7 +290,7 @@ export default function RankingsPage() {
                       )}
                     </td>
                     <td className="px-3 py-2.5 font-semibold">
-                      {r.vendor_name}
+                      <a href={`/vendors/${r.vendor_id}`} className="hover:text-indigo-700 hover:underline">{r.vendor_name}</a>
                       {view === "vendors" && (
                         <span className="ml-1 text-xs font-normal text-slate-400">({r.quote_count} {r.quote_count === 1 ? "quote" : "quotes"})</span>
                       )}
@@ -295,6 +301,9 @@ export default function RankingsPage() {
                     </td>
                     <td className="px-3 py-2.5">{r.lead_time_days ?? "-"}d</td>
                     <td className="px-3 py-2.5">{r.payment_terms ?? "-"}</td>
+                    <td className="px-3 py-2.5 text-xs">
+                      {r.reliability_index == null ? <span className="text-slate-400">new</span> : r.reliability_index.toFixed(0)}
+                    </td>
                     <td className="px-3 py-2.5">
                       {/* Each segment = weight x criterion score, so the bar length is the total score */}
                       <div className="flex h-3 w-[240px] overflow-hidden rounded bg-slate-100">
