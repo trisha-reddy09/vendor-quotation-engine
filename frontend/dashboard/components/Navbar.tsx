@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 const links = [
   { href: "/", label: "Dashboard" },
+  { href: "/rfqs", label: "RFQs" },
   { href: "/vendors", label: "Vendor List" },
   { href: "/quote-comparison", label: "Quote Comparison" },
   { href: "/rankings", label: "Vendor Rankings" },
@@ -22,7 +23,7 @@ export default function Navbar() {
             <Link
               href={l.href}
               className={`block rounded px-3 py-2 ${
-                pathname === l.href ? "bg-blue-600" : "hover:bg-slate-700"
+                (l.href === "/" ? pathname === "/" : pathname.startsWith(l.href)) ? "bg-blue-600" : "hover:bg-slate-700"
               }`}
             >
               {l.label}

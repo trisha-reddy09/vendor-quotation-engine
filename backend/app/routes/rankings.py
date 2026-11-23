@@ -14,7 +14,7 @@ from app.services.ranking import DEFAULT_WEIGHTS, normalise_weights, rank_quotes
 router = APIRouter(prefix="/rankings", tags=["Rankings"])
 
 QUOTES_SQL = """
-    SELECT q.id, q.vendor_id, v.vendor_name, q.quote_number, q.quote_date,
+    SELECT q.id, q.vendor_id, q.rfq_id, v.vendor_name, q.quote_number, q.quote_date,
            q.total_amount, q.payment_terms, q.lead_time_days, q.validity_days,
            p.on_time_rate, p.defect_rate, p.deliveries
     FROM quotes q
@@ -39,8 +39,12 @@ def weight_params(
         raise bad_request(str(exc), field="weights") from exc
 
 
-def _load_quotes(db: Session) -> list[dict[str, Any]]:
-    return [dict(r) for r in db.execute(text(QUOTES_SQL)).mappings().all()]
+def load_quotes(db: Session, rfq_id: Optional[int] = None) -> list[dict[str, Any]]:
+    """Quotes with vendor KPIs, optionally only those answering one RFQ."""
+    if rfq_id is None:
+        return [dict(r) for r in db.execute(text(QUOTES_SQL)).mappings().all()]
+    rows = db.execute(text(QUOTES_SQL + " WHERE q.rfq_id = :rfq_id"), {"rfq_id": rfq_id})
+    return [dict(r) for r in rows.mappings().all()]
 
 
 # ---------- saved weight profiles (Sprint 6) ----------
@@ -108,14 +112,14 @@ def get_default_weights():
 @router.get("/quotes")
 def get_ranked_quotes(weights: dict = Depends(weight_params), db: Session = Depends(get_db)):
     """Every quotation scored 0-100 per criterion and ranked best first."""
-    ranked = rank_quotes(_load_quotes(db), weights)
+    ranked = rank_quotes(load_quotes(db), weights)
     return {"weights": weights, "results": [r.as_dict() for r in ranked]}
 
 
 @router.get("/vendors")
 def get_ranked_vendors(weights: dict = Depends(weight_params), db: Session = Depends(get_db)):
     """One row per vendor (its best quote), ranked best first. Row 1 is the recommendation."""
-    rows = rank_vendors(_load_quotes(db), weights)
+    rows = rank_vendors(load_quotes(db), weights)
     return {
         "weights": weights,
         "recommended": rows[0] if rows else None,
