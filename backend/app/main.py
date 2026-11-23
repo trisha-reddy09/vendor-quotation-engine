@@ -1,6 +1,8 @@
 import os
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routes import analytics, auth, extraction, performance, quotes, rankings, rfq, rfqs, tenants, vendors
@@ -32,6 +34,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(IntegrityError)
+async def integrity_error_handler(request: Request, exc: IntegrityError):
+    """Safety net: a database constraint the API did not check first becomes a
+    409 Conflict instead of a 500 error (Sprint 14 - found by the test suite)."""
+    constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+    return JSONResponse(status_code=409, content={"detail": {
+        "error": "conflict", "constraint": constraint,
+        "message": "This change conflicts with existing data" + (f" ({constraint})" if constraint else "")}})
 
 
 @app.get("/health", tags=["Health"])

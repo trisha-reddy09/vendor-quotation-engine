@@ -1,4 +1,6 @@
 # Test and tooling dependencies (install with: python -m pip install -r backend/requirements-dev.txt)
 -r requirements.txt
 pytest==8.4.2
+pytest-cov==7.0.0
+playwright==1.55.0
 reportlab==5.1.0

@@ -29,7 +29,7 @@ router = APIRouter(prefix="/extraction", tags=["AI Extraction"])
 
 SAMPLES_DIR = Path(__file__).resolve().parents[3] / "data" / "sample_pdfs"
 LOG_COLUMNS = ("id, source_file, method, model, duration_ms, status, vendor_id, quote_id, rfq_id, "
-               "vendor_created, corrected_fields, warnings, extracted_json, saved_json, created_at, saved_at")
+               "vendor_created, corrected_fields, warnings, extracted_json, saved_json, created_at, saved_at, saved_by")
 
 
 class ReviewedQuote(BaseModel):
