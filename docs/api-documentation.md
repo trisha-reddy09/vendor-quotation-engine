@@ -49,3 +49,21 @@ The RFQ import endpoints support vendor matching and optional vendor creation.
 | Invalid or unsupported RFQ data | Import is refused with an appropriate error |
 
 The `create_vendor` option is disabled by default.
+## Rankings (Sprint 5)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/rankings/weights` | Default criterion weights |
+| GET | `/rankings/quotes` | Every quote scored 0-100 and ranked |
+| GET | `/rankings/vendors` | Best quote per vendor, ranked; `recommended` = rank 1 |
+
+Optional query parameters on both ranking endpoints: `price`, `lead_time`,
+`payment_terms`, `validity` (non-negative; rescaled to sum to 1).
+
+Scoring (see `backend/app/services/ranking.py`):
+
+* lower is better (price, lead time): `100 * (max - x) / (max - min)`
+* higher is better (credit days, validity): `100 * (x - min) / (max - min)`
+* total = sum(weight × criterion score); missing values score 0 with a warning
+* credit days: NET n → n, immediate → 0, advance → -30
+* effective cost = price × (1 − 0.12 × credit days / 365)
