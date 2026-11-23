@@ -65,6 +65,9 @@ export const api = {
     const data = await apiFetch(`/rankings/quotes${weightQuery(weights)}`);
     return { ...data, results: data.results.map(toQuote) };
   },
+  rankingProfiles: () => apiFetch("/rankings/profiles"),
+  createRankingProfile: (data) =>
+    apiFetch("/rankings/profiles", { method: "POST", body: JSON.stringify(data) }),
   rankedVendors: async (weights) => {
     const data = await apiFetch(`/rankings/vendors${weightQuery(weights)}`);
     return { ...data, results: data.results.map(toQuote) };

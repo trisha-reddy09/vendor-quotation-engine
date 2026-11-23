@@ -14,10 +14,14 @@ type Quote = {
   lead_time_days: number | null;
 };
 
-// Loads vendors and quotes together so the cards update in one go.
+// Loads vendors, quotes and the ranking together so the cards update in one go.
 async function loadDashboard() {
-  const [vendors, quotes] = await Promise.all([api.vendors(), api.quoteComparison()]);
-  return { vendors, quotes };
+  const [vendors, quotes, ranking] = await Promise.all([
+    api.vendors(),
+    api.quoteComparison(),
+    api.rankedVendors(),
+  ]);
+  return { vendors, quotes, ranking };
 }
 
 export default function Home() {
@@ -28,6 +32,7 @@ export default function Home() {
 
   const vendors = data?.vendors || [];
   const quotes: Quote[] = data?.quotes || [];
+  const recommended = data?.ranking?.recommended;
   const amounts = quotes.map((q) => q.total_amount).filter((a): a is number => a != null);
   const leads = quotes.map((q) => q.lead_time_days).filter((d): d is number => d != null);
   const cheapest = quotes.find((q) => q.total_amount === Math.min(...amounts));
@@ -66,7 +71,28 @@ export default function Home() {
         ))}
       </div>
 
-      <div className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      {recommended && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border-2 border-indigo-300 bg-gradient-to-r from-indigo-50 to-white p-5 shadow-sm">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+              Recommended vendor (balanced weights)
+            </p>
+            <h2 className="mt-1 text-xl font-bold text-slate-900">{recommended.vendor_name}</h2>
+            <p className="text-sm text-slate-500">
+              Quote {recommended.quote_number} · {formatRupees(recommended.total_amount)} ·{" "}
+              {recommended.lead_time_days} days · {recommended.payment_terms}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-3xl font-extrabold text-indigo-700">{recommended.total_score.toFixed(1)}</p>
+            <Link href="/rankings" className="text-sm font-semibold text-indigo-700 hover:underline">
+              See full ranking &rarr;
+            </Link>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="mb-4 text-lg font-bold text-slate-800">Quick Actions</h2>
         <div className="flex flex-wrap gap-4">
           <Link href="/vendors" className="rounded-lg bg-indigo-700 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-800">
@@ -74,6 +100,9 @@ export default function Home() {
           </Link>
           <Link href="/quote-comparison" className="rounded-lg bg-teal-700 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-800">
             Compare Quotes
+          </Link>
+          <Link href="/rankings" className="rounded-lg bg-slate-800 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-900">
+            Rank Vendors
           </Link>
         </div>
       </div>
