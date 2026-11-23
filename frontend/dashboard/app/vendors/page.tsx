@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api } from "../../src/lib/api";
 import { useApi } from "../../src/lib/useApi";
@@ -12,12 +13,26 @@ type Vendor = {
   phone: string | null;
   address: string | null;
   gst_number: string | null;
+  perf?: Perf;
 };
+
+type Perf = { vendor_id: number; on_time_rate: number | null; defect_rate: number | null; reliability_index: number | null };
+
+// Vendors and their delivery KPIs, merged by vendor id.
+async function loadVendors() {
+  const [vendors, perf] = await Promise.all([api.vendors(), api.performance()]);
+  const byId = new Map((perf as Perf[]).map((p) => [p.vendor_id, p]));
+  return (vendors as Vendor[]).map((v) => ({ ...v, perf: byId.get(v.id) }));
+}
+
+function pct(x: number | null | undefined, digits = 0) {
+  return x == null ? "-" : `${(x * 100).toFixed(digits)}%`;
+}
 
 const EMPTY_FORM = { vendor_name: "", contact_email: "", phone: "", address: "", gst_number: "" };
 
 export default function VendorsPage() {
-  const { data, error, loading, reload } = useApi(api.vendors);
+  const { data, error, loading, reload } = useApi(loadVendors);
   const vendors: Vendor[] = data || [];
 
   const [search, setSearch] = useState("");
@@ -142,6 +157,9 @@ export default function VendorsPage() {
                 <th className="px-4 py-3">Phone</th>
                 <th className="px-4 py-3">Address</th>
                 <th className="px-4 py-3">GST Number</th>
+                <th className="px-4 py-3">On-time</th>
+                <th className="px-4 py-3">Defects</th>
+                <th className="px-4 py-3">Reliability</th>
                 <th className="px-4 py-3"></th>
               </tr>
             </thead>
@@ -149,11 +167,34 @@ export default function VendorsPage() {
               {shown.map((vendor) => (
                 <tr key={vendor.id} className="border-t border-slate-200 hover:bg-indigo-50">
                   <td className="px-4 py-3 text-slate-400">{vendor.id}</td>
-                  <td className="px-4 py-3 font-semibold">{vendor.vendor_name}</td>
+                  <td className="px-4 py-3 font-semibold">
+                    <Link href={`/vendors/${vendor.id}`} className="text-indigo-700 hover:underline">
+                      {vendor.vendor_name}
+                    </Link>
+                  </td>
                   <td className="px-4 py-3">{vendor.contact_email || "-"}</td>
                   <td className="px-4 py-3">{vendor.phone || "-"}</td>
                   <td className="px-4 py-3">{vendor.address || "-"}</td>
                   <td className="px-4 py-3 font-mono text-xs">{vendor.gst_number || "-"}</td>
+                  <td className="px-4 py-3">{pct(vendor.perf?.on_time_rate)}</td>
+                  <td className="px-4 py-3">{pct(vendor.perf?.defect_rate, 1)}</td>
+                  <td className="px-4 py-3">
+                    {vendor.perf?.reliability_index == null ? (
+                      <span className="text-xs text-slate-400">no history</span>
+                    ) : (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                          vendor.perf.reliability_index >= 75
+                            ? "bg-emerald-100 text-emerald-800"
+                            : vendor.perf.reliability_index >= 50
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-rose-100 text-rose-800"
+                        }`}
+                      >
+                        {vendor.perf.reliability_index.toFixed(0)}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-right">
                     <button
                       onClick={() => handleDelete(vendor)}

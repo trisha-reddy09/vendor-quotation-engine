@@ -59,6 +59,13 @@ export const api = {
   createVendor: (data) =>
     apiFetch("/vendors/", { method: "POST", body: JSON.stringify(data) }),
   deleteVendor: (id) => apiFetch(`/vendors/${id}`, { method: "DELETE" }),
+  vendor: (id) => apiFetch(`/vendors/${id}`),
+  vendorQuotes: async (id) => (await apiFetch(`/vendors/${id}/quotes`)).map(toQuote),
+  vendorPerformance: (id) => apiFetch(`/vendors/${id}/performance`),
+  vendorDeliveries: (id) => apiFetch(`/vendors/${id}/deliveries`),
+  addDelivery: (id, data) =>
+    apiFetch(`/vendors/${id}/deliveries`, { method: "POST", body: JSON.stringify(data) }),
+  performance: () => apiFetch("/performance"),
   quoteComparison: async () => (await apiFetch("/quotes/comparison")).map(toQuote),
   // weights: {price, lead_time, payment_terms, validity}; omitted keys use server defaults
   rankedQuotes: async (weights) => {
