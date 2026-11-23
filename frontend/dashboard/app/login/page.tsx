@@ -58,6 +58,10 @@ export default function LoginPage() {
           {busy ? "Signing in..." : "Login"}
         </button>
         <p className="text-xs text-gray-400">Access is role-based: admin, procurement, sales or executive.</p>
+        <p className="border-t pt-3 text-sm text-gray-600">
+          New company?{" "}
+          <a href="/signup" className="font-semibold text-blue-700 hover:underline">Start a 14-day free trial</a>
+        </p>
       </form>
     </div>
   );

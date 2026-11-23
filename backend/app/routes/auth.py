@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import text
@@ -61,21 +61,30 @@ def me(user: dict = Depends(get_current_user)):
     return user
 
 
-@router.get("/users", dependencies=[Depends(require_roles("admin"))])
-def list_users(db: Session = Depends(get_db)):
-    return db.execute(text(f"SELECT {USER_COLUMNS} FROM users ORDER BY id")).mappings().all()
+@router.get("/users")
+def list_users(admin: dict = Depends(require_roles("admin")), db: Session = Depends(get_db)):
+    """Users of the admin's own company only (users has no row-level security, so filter here)."""
+    return db.execute(text(f"SELECT {USER_COLUMNS} FROM users WHERE tenant_id = :t ORDER BY id"),
+                      {"t": admin["tenant_id"]}).mappings().all()
 
 
-@router.post("/users", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_roles("admin"))])
-def create_user(body: UserCreate, db: Session = Depends(get_db)):
+@router.post("/users", status_code=status.HTTP_201_CREATED)
+def create_user(body: UserCreate, admin: dict = Depends(require_roles("admin")), db: Session = Depends(get_db)):
     if body.role not in ROLES:
         raise bad_request(f"role must be one of {', '.join(ROLES)}", field="role")
     if db.execute(text("SELECT 1 FROM users WHERE LOWER(email) = LOWER(:e)"), {"e": body.email}).first():
         raise conflict(f"A user with email {body.email} already exists")
+    active = db.execute(text("SELECT COUNT(*) FROM users WHERE tenant_id = :t AND is_active"),
+                        {"t": admin["tenant_id"]}).scalar_one()
+    if admin["max_users"] is not None and active >= admin["max_users"]:
+        raise HTTPException(status_code=402, detail={
+            "error": "plan_upgrade_required",
+            "message": f"The {admin['plan_name']} plan allows {admin['max_users']} users - upgrade to add more"})
     row = db.execute(
-        text(f"""INSERT INTO users (email, full_name, password_hash, role)
-                 VALUES (:email, :full_name, :hash, :role) RETURNING {USER_COLUMNS}"""),
-        {"email": body.email.lower(), "full_name": body.full_name, "hash": hash_password(body.password), "role": body.role},
+        text(f"""INSERT INTO users (tenant_id, email, full_name, password_hash, role)
+                 VALUES (:tenant_id, :email, :full_name, :hash, :role) RETURNING {USER_COLUMNS}"""),
+        {"tenant_id": admin["tenant_id"], "email": body.email.lower(), "full_name": body.full_name,
+         "hash": hash_password(body.password), "role": body.role},
     ).mappings().first()
     db.commit()
     return row
@@ -94,8 +103,8 @@ def update_user(user_id: int, body: UserUpdate, admin: dict = Depends(require_ro
     if "password" in changes:
         changes["password_hash"] = hash_password(changes.pop("password"))
     sets = ", ".join(f"{k} = :{k}" for k in changes)
-    row = db.execute(text(f"UPDATE users SET {sets} WHERE id = :id RETURNING {USER_COLUMNS}"),
-                     {**changes, "id": user_id}).mappings().first()
+    row = db.execute(text(f"UPDATE users SET {sets} WHERE id = :id AND tenant_id = :t RETURNING {USER_COLUMNS}"),
+                     {**changes, "id": user_id, "t": admin["tenant_id"]}).mappings().first()
     if row is None:
         raise not_found("User", user_id)
     db.commit()

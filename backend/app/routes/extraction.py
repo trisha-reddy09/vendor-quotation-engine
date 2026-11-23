@@ -19,9 +19,8 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import get_db
 from app.errors import bad_request, conflict, not_found
-from app.security import get_current_user
+from app.security import get_current_user, get_tenant_db
 from app.services.normalizer import normalize_payment_terms, normalize_quote_number
 from app.services.pdf_extractor import OLLAMA_MODEL, OLLAMA_URL, ExtractionError, extract_quote
 from app.services.quote_mapper import build_mapping, find_rfq, find_vendor, quote_exists
@@ -117,7 +116,7 @@ async def _run(data: bytes, filename: str, use_llm: bool, db: Session):
 async def extract_uploaded_pdf(
     file: UploadFile = File(..., description="Vendor quotation PDF (max 5 MB, must contain text)"),
     use_llm: bool = Query(True, description="Set false to use only the rule-based extractor"),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_tenant_db),
 ):
     """Upload a vendor PDF and get the quotation fields the AI found, cleaned, checked and mapped."""
     if file.content_type not in ("application/pdf", "application/octet-stream"):
@@ -126,7 +125,7 @@ async def extract_uploaded_pdf(
 
 
 @router.post("/samples/{filename}")
-async def extract_sample_pdf(filename: str, use_llm: bool = Query(True), db: Session = Depends(get_db)):
+async def extract_sample_pdf(filename: str, use_llm: bool = Query(True), db: Session = Depends(get_tenant_db)):
     """Run the extractor on one of the bundled sample PDFs."""
     if filename not in list_samples():  # also blocks path tricks such as ../../.env
         raise not_found("Sample PDF", filename)
@@ -134,7 +133,7 @@ async def extract_sample_pdf(filename: str, use_llm: bool = Query(True), db: Ses
 
 
 @router.get("/logs")
-def list_logs(limit: int = Query(50, ge=1, le=500), db: Session = Depends(get_db)):
+def list_logs(limit: int = Query(50, ge=1, le=500), db: Session = Depends(get_tenant_db)):
     """Recent extraction runs with their outcome (previewed, saved or rejected)."""
     return db.execute(text(f"""
         SELECT l.id, l.source_file, l.method, l.model, l.duration_ms, l.status, l.vendor_created,
@@ -149,14 +148,14 @@ def list_logs(limit: int = Query(50, ge=1, le=500), db: Session = Depends(get_db
 
 
 @router.get("/{log_id}")
-def get_log(log_id: int, db: Session = Depends(get_db)):
+def get_log(log_id: int, db: Session = Depends(get_tenant_db)):
     log = _get_log(db, log_id)
     log.pop("file_sha256")
     return log
 
 
 @router.post("/{log_id}/reject")
-def reject_extraction(log_id: int, db: Session = Depends(get_db)):
+def reject_extraction(log_id: int, db: Session = Depends(get_tenant_db)):
     """Mark an extraction as rejected (e.g. wrong document). Nothing is saved."""
     log = _get_log(db, log_id)
     if log["status"] != "previewed":
@@ -168,7 +167,7 @@ def reject_extraction(log_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{log_id}/save", status_code=status.HTTP_201_CREATED)
 def save_extraction(log_id: int, reviewed: ReviewedQuote, user: dict = Depends(get_current_user),
-                    db: Session = Depends(get_db)):
+                    db: Session = Depends(get_tenant_db)):
     """Save reviewed values as a quote (and the vendor if new), linked to the RFQ it answers.
 
     Everything happens in one transaction: if any step fails, nothing is written.

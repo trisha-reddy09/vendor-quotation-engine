@@ -11,9 +11,9 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from fastapi import Depends, status
  
-from app.database import get_db
 from app.errors import conflict
 from app.services.rfq_mapper import map_rfq
+from app.security import get_tenant_db
  
 
  
@@ -56,7 +56,7 @@ def get_rfq_mapped(filename: str) -> Dict[str, Any]:
     
 
 @router.post("/files/{filename}/import", status_code=status.HTTP_201_CREATED)
-def import_rfq(filename: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
+def import_rfq(filename: str, db: Session = Depends(get_tenant_db)) -> Dict[str, Any]:
     """Import one RFQ file as a quotation for an existing vendor."""
     try:
         mapped = map_rfq(filename)

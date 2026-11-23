@@ -72,6 +72,11 @@ export const api = {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ username: email, password }).toString(),
     }),
+  signup: (data) => apiFetch("/signup", { method: "POST", body: JSON.stringify(data) }),
+  plans: () => apiFetch("/plans"),
+  tenant: () => apiFetch("/tenant"),
+  changePlan: (planCode) =>
+    apiFetch("/tenant/plan", { method: "PUT", body: JSON.stringify({ plan_code: planCode }) }),
   users: () => apiFetch("/users"),
   createUser: (data) => apiFetch("/users", { method: "POST", body: JSON.stringify(data) }),
   updateUser: (id, data) => apiFetch(`/users/${id}`, { method: "PATCH", body: JSON.stringify(data) }),

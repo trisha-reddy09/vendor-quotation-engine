@@ -28,16 +28,16 @@ DEMO_USERS = [
 DEFAULT_DEMO_PASSWORD = "LocalDemo#2026"  # local development only
 
 
-def upsert(db, email: str, name: str, role: str, password: str) -> None:
+def upsert(db, email: str, name: str, role: str, password: str, tenant_id: int = 1) -> None:
     if role not in ROLES:
         raise SystemExit(f"role must be one of {', '.join(ROLES)}")
     db.execute(
-        text("""INSERT INTO users (email, full_name, password_hash, role)
-                VALUES (LOWER(:e), :n, :h, :r)
+        text("""INSERT INTO users (tenant_id, email, full_name, password_hash, role)
+                VALUES (:t, LOWER(:e), :n, :h, :r)
                 ON CONFLICT (LOWER(email)) DO UPDATE
                 SET full_name = EXCLUDED.full_name, password_hash = EXCLUDED.password_hash,
                     role = EXCLUDED.role, is_active = TRUE"""),
-        {"e": email, "n": name, "h": hash_password(password), "r": role},
+        {"t": tenant_id, "e": email, "n": name, "h": hash_password(password), "r": role},
     )
     print(f"user {email} ({role}) ready")
 

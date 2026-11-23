@@ -21,13 +21,15 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 
+from typing import Iterator
+
 import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app.database import engine, get_db
 
 ROLES = ("admin", "procurement", "sales", "executive")
 WRITE_ROLES = ("admin", "procurement")
@@ -91,12 +93,76 @@ def get_current_user(token: str | None = Depends(oauth2_scheme), db: Session = D
     except jwt.InvalidTokenError:
         raise _unauthorized("Invalid token")
     user = db.execute(
-        text("SELECT id, email, full_name, role, is_active FROM users WHERE id = :id"),
+        text("""SELECT u.id, u.email, u.full_name, u.role, u.is_active,
+                       u.tenant_id, t.name AS tenant_name, t.status AS tenant_status, t.trial_ends_at,
+                       t.plan_code, p.name AS plan_name, p.features, p.max_users
+                FROM users u
+                JOIN tenants t ON t.id = u.tenant_id
+                JOIN plans p ON p.code = t.plan_code
+                WHERE u.id = :id"""),
         {"id": int(payload["sub"])},
     ).mappings().first()
     if user is None or not user["is_active"]:
         raise _unauthorized("Account is disabled")
-    return dict(user)
+    if user["tenant_status"] == "suspended":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail={"error": "suspended", "message": "This subscription is suspended"})
+    user = dict(user)
+    user["trial_expired"] = bool(
+        user["tenant_status"] == "trial" and user["trial_ends_at"]
+        and user["trial_ends_at"] < datetime.now()
+    )
+    return user
+
+
+# ---------- tenant isolation (Sprint 12) ----------
+
+def get_tenant_db(user: dict = Depends(get_current_user)) -> Iterator:
+    """Database session that can only see the signed-in user's tenant.
+
+    SET ROLE switches to vqe_app, a role without superuser rights, so PostgreSQL
+    row-level security applies; app.tenant_id tells the policies which tenant
+    that is.
+
+    The session is pinned to ONE connection. A normal Session hands its
+    connection back to the pool on every commit(), so the next query could run
+    on a different connection without the role (seeing every tenant), and the
+    role-switched connection could be given to another request. Both settings
+    are reset before the connection goes back to the pool.
+    """
+    conn = engine.connect()
+    try:
+        conn.execute(text("SET ROLE vqe_app"))
+        conn.execute(text("SELECT set_config('app.tenant_id', :t, false)"), {"t": str(user["tenant_id"])})
+        conn.commit()
+        db = Session(bind=conn, autoflush=False)
+        try:
+            yield db
+        finally:
+            db.close()
+    finally:
+        try:
+            conn.rollback()
+            conn.execute(text("RESET ROLE"))
+            conn.execute(text("SELECT set_config('app.tenant_id', '', false)"))
+            conn.commit()
+            conn.close()
+        except Exception:
+            conn.invalidate()  # never hand a tenant-bound connection to another request
+
+
+def require_feature(feature: str) -> Callable:
+    """Endpoint/router dependency: the tenant's subscription plan must include this feature."""
+    def checker(user: dict = Depends(get_current_user)) -> dict:
+        if not (user.get("features") or {}).get(feature):
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail={"error": "plan_upgrade_required", "feature": feature,
+                        "message": f"Your {user['plan_name']} plan does not include '{feature.replace('_', ' ')}'. "
+                                   f"Upgrade under Subscription."},
+            )
+        return user
+    return checker
 
 
 def _forbidden(user: dict, roles: tuple[str, ...]) -> HTTPException:
@@ -119,7 +185,13 @@ def require_roles(*roles: str) -> Callable:
 def authorize(write_roles: tuple[str, ...] = WRITE_ROLES) -> Callable:
     """Router dependency: any signed-in user may read (GET); changes need a write role."""
     def checker(request: Request, user: dict = Depends(get_current_user)) -> dict:
-        if request.method not in ("GET", "HEAD", "OPTIONS") and user["role"] not in write_roles:
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return user
+        if user["role"] not in write_roles:
             raise _forbidden(user, write_roles)
+        if user["trial_expired"]:
+            raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                                detail={"error": "trial_expired",
+                                        "message": "The free trial has ended - choose a plan to keep making changes"})
         return user
     return checker
