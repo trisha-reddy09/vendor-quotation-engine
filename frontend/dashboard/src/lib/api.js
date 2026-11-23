@@ -93,6 +93,10 @@ export const api = {
     body.append("file", file);
     return apiFetch(`/extraction/pdf?use_llm=${useLlm}`, { method: "POST", body });
   },
+  extractionLogs: () => apiFetch("/extraction/logs"),
+  saveExtraction: (id, data) =>
+    apiFetch(`/extraction/${id}/save`, { method: "POST", body: JSON.stringify(data) }),
+  rejectExtraction: (id) => apiFetch(`/extraction/${id}/reject`, { method: "POST" }),
   quoteComparison: async () => (await apiFetch("/quotes/comparison")).map(toQuote),
   // weights: {price, lead_time, payment_terms, validity}; omitted keys use server defaults
   rankedQuotes: async (weights) => {

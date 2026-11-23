@@ -30,3 +30,22 @@ FROM rfqs r
 WHERE q.rfq_id IS NULL
   AND ((r.rfq_number = 'RFQ-2026-014' AND q.quote_number IN ('Q-1001', 'Q-2002', 'Q-3001', 'Q-4001', 'Q-5002'))
     OR (r.rfq_number = 'RFQ-2026-015' AND q.quote_number IN ('Q-1002', 'Q-2001', 'Q-3002', 'Q-4002', 'Q-5001')));
+
+-- RFQ answered by the sample vendor PDFs in data/sample_pdfs (Sprints 9-10)
+INSERT INTO rfqs (rfq_number, title, description, status, due_date) VALUES
+    ('RFQ-2026-017', 'Rugged tablets for warehouse',
+     '10-inch IP67 Android tablets with vehicle mounts for forklift drivers', 'open', '2026-09-30')
+ON CONFLICT (rfq_number) DO NOTHING;
+
+INSERT INTO rfq_items (rfq_id, description, quantity, unit, target_price)
+SELECT r.id, i.description, i.qty, 'nos', i.target
+FROM (VALUES ('Rugged 10-inch Android tablet, IP67', 8, 11500.00),
+             ('Vehicle mount kit',                   8,  1000.00)) AS i(description, qty, target)
+JOIN rfqs r ON r.rfq_number = 'RFQ-2026-017'
+WHERE NOT EXISTS (SELECT 1 FROM rfq_items x WHERE x.rfq_id = r.id AND x.description = i.description);
+
+INSERT INTO rfq_invitations (rfq_id, vendor_id)
+SELECT r.id, v.id FROM rfqs r CROSS JOIN vendors v
+WHERE r.rfq_number = 'RFQ-2026-017'
+  AND v.vendor_name IN ('TechNova Distributors', 'Orion Systems Pvt Ltd', 'Sigma Networks')
+ON CONFLICT DO NOTHING;

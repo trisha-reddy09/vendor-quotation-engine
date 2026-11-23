@@ -2,7 +2,7 @@
 -- Values are deliberately written in mixed formats, the way vendors send them.
 INSERT INTO vendors (vendor_name, contact_email, phone, address, gst_number)
 SELECT v.* FROM (VALUES
-    ('TechNova Distributors',    'sales@technova.example',      '9876500001', 'Bengaluru', '29ABCDE1234F1Z5'),
+    ('TechNova Distributors',    'sales@technova.example',      '9876500001', 'Bengaluru', '29AAFCT4567K1Z3'),
     ('Bharat IT Hardware',       'quotes@bharatit.example',     '9876500002', 'Chennai',   '33BHRTI5678K1Z2'),
     ('Orion Systems Pvt Ltd',    'sales@orionsys.example',      '9876500003', 'Mumbai',    '27ORNSY9012M1Z8'),
     ('Nova Industrial Supplies', 'info@novaindustrial.example', '9876500004', 'Hyderabad', '36NOVAI3456P1Z1'),

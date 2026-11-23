@@ -4,8 +4,11 @@ import { useState, type ChangeEvent } from "react";
 import { api } from "../../src/lib/api";
 import { useApi } from "../../src/lib/useApi";
 import { formatRupees } from "../../src/lib/formatters";
+import ExtractionReview from "../../components/ExtractionReview";
 
 type Extraction = {
+  extraction_id: number;
+  mapping: React.ComponentProps<typeof ExtractionReview>["mapping"];
   source_file: string;
   pages: number;
   method: "hybrid" | "rules";
@@ -37,8 +40,31 @@ const loadSetup = async () => {
   return { status, samples: samples as string[] };
 };
 
+type LogRow = {
+  id: number;
+  source_file: string;
+  method: string;
+  duration_ms: number;
+  status: "previewed" | "saved" | "rejected";
+  vendor_created: boolean;
+  corrected_fields: string[];
+  warning_count: number;
+  vendor_name: string | null;
+  vendor_name_extracted: string | null;
+  quote_number: string | null;
+  rfq_number: string | null;
+  created_at: string;
+};
+
+const LOG_STYLE = {
+  previewed: "bg-slate-100 text-slate-600",
+  saved: "bg-emerald-100 text-emerald-800",
+  rejected: "bg-rose-100 text-rose-800",
+};
+
 export default function ExtractionPage() {
   const setup = useApi(loadSetup);
+  const logs = useApi(api.extractionLogs);
   const [useLlm, setUseLlm] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<Extraction | null>(null);
@@ -50,6 +76,7 @@ export default function ExtractionPage() {
     setResult(null);
     try {
       setResult(await job());
+      logs.reload();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -172,9 +199,53 @@ export default function ExtractionPage() {
                 ✓ All required fields found and verified against the PDF text.
               </p>
             )}
+            <ExtractionReview
+              key={result.extraction_id}
+              extractionId={result.extraction_id}
+              extracted={result.extracted}
+              mapping={result.mapping}
+              onDone={logs.reload}
+            />
           </div>
         </div>
       )}
+
+      <h2 className="mb-2 mt-8 text-lg font-bold">Extraction log</h2>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <table className="min-w-full text-left text-sm">
+          <thead className="bg-slate-100 text-slate-700">
+            <tr>
+              <th className="px-3 py-2.5">#</th>
+              <th className="px-3 py-2.5">File</th>
+              <th className="px-3 py-2.5">Method</th>
+              <th className="px-3 py-2.5">Time</th>
+              <th className="px-3 py-2.5">Status</th>
+              <th className="px-3 py-2.5">Vendor</th>
+              <th className="px-3 py-2.5">Quote / RFQ</th>
+              <th className="px-3 py-2.5">Corrected by reviewer</th>
+            </tr>
+          </thead>
+          <tbody>
+            {((logs.data || []) as LogRow[]).slice(0, 12).map((l) => (
+              <tr key={l.id} className="border-t border-slate-200">
+                <td className="px-3 py-2 text-slate-400">{l.id}</td>
+                <td className="px-3 py-2">{l.source_file}</td>
+                <td className="px-3 py-2">{l.method}</td>
+                <td className="px-3 py-2">{(l.duration_ms / 1000).toFixed(1)} s</td>
+                <td className="px-3 py-2">
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${LOG_STYLE[l.status]}`}>{l.status}</span>
+                </td>
+                <td className="px-3 py-2">
+                  {l.vendor_name ?? l.vendor_name_extracted ?? "-"}
+                  {l.vendor_created && <span className="ml-1 rounded bg-indigo-100 px-1.5 text-xs text-indigo-800">new</span>}
+                </td>
+                <td className="px-3 py-2">{l.quote_number ? `${l.quote_number}${l.rfq_number ? " / " + l.rfq_number : ""}` : "-"}</td>
+                <td className="px-3 py-2 text-xs text-amber-700">{l.corrected_fields.join(", ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
