@@ -3,11 +3,12 @@
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.errors import bad_request
+from app.errors import bad_request, conflict, not_found
 from app.services.ranking import DEFAULT_WEIGHTS, normalise_weights, rank_quotes, rank_vendors
 
 router = APIRouter(prefix="/rankings", tags=["Rankings"])
@@ -36,6 +37,59 @@ def weight_params(
 
 def _load_quotes(db: Session) -> list[dict[str, Any]]:
     return [dict(r) for r in db.execute(text(QUOTES_SQL)).mappings().all()]
+
+
+# ---------- saved weight profiles (Sprint 6) ----------
+
+class ProfileIn(BaseModel):
+    """A named set of weights, in percent. They do not have to add up to 100."""
+    name: str = Field(..., min_length=2, max_length=60)
+    description: Optional[str] = Field(None, max_length=200)
+    price_weight: float = Field(45, ge=0, le=100)
+    lead_time_weight: float = Field(25, ge=0, le=100)
+    payment_terms_weight: float = Field(20, ge=0, le=100)
+    validity_weight: float = Field(10, ge=0, le=100)
+
+
+PROFILE_COLUMNS = "id, name, description, price_weight, lead_time_weight, payment_terms_weight, validity_weight"
+
+
+@router.get("/profiles")
+def list_profiles(db: Session = Depends(get_db)):
+    """Saved weight presets, e.g. 'Cost saver' or 'Urgent delivery'."""
+    rows = db.execute(text(f"SELECT {PROFILE_COLUMNS} FROM ranking_profiles ORDER BY id")).mappings().all()
+    return [{k: (float(v) if k.endswith("_weight") else v) for k, v in r.items()} for r in rows]
+
+
+@router.post("/profiles", status_code=201)
+def create_profile(profile: ProfileIn, db: Session = Depends(get_db)):
+    """Save the current slider positions as a named preset."""
+    weights = [profile.price_weight, profile.lead_time_weight, profile.payment_terms_weight, profile.validity_weight]
+    if sum(weights) == 0:
+        raise bad_request("At least one weight must be greater than zero", field="weights")
+    exists = db.execute(text("SELECT 1 FROM ranking_profiles WHERE LOWER(name) = LOWER(:n)"),
+                        {"n": profile.name.strip()}).first()
+    if exists:
+        raise conflict(f"A profile named '{profile.name}' already exists")
+    row = db.execute(
+        text(f"""INSERT INTO ranking_profiles (name, description, price_weight, lead_time_weight,
+                                                payment_terms_weight, validity_weight)
+                 VALUES (:name, :description, :price_weight, :lead_time_weight,
+                         :payment_terms_weight, :validity_weight)
+                 RETURNING {PROFILE_COLUMNS}"""),
+        {**profile.model_dump(), "name": profile.name.strip()},
+    ).mappings().first()
+    db.commit()
+    return {k: (float(v) if k.endswith("_weight") else v) for k, v in row.items()}
+
+
+@router.delete("/profiles/{profile_id}")
+def delete_profile(profile_id: int, db: Session = Depends(get_db)):
+    row = db.execute(text("DELETE FROM ranking_profiles WHERE id = :id RETURNING id"), {"id": profile_id}).first()
+    if row is None:
+        raise not_found("Ranking profile", profile_id)
+    db.commit()
+    return {"deleted": True, "id": profile_id}
 
 
 @router.get("/weights")
