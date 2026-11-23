@@ -66,6 +66,19 @@ export const api = {
   addDelivery: (id, data) =>
     apiFetch(`/vendors/${id}/deliveries`, { method: "POST", body: JSON.stringify(data) }),
   performance: () => apiFetch("/performance"),
+  rfqs: () => apiFetch("/rfqs/"),
+  rfq: (id) => apiFetch(`/rfqs/${id}`),
+  createRfq: (data) => apiFetch("/rfqs/", { method: "POST", body: JSON.stringify(data) }),
+  rfqRanking: async (id, weights) => {
+    const data = await apiFetch(`/rfqs/${id}/ranking${weightQuery(weights)}`);
+    return { ...data, results: data.results.map(toQuote) };
+  },
+  addRfqQuote: (id, data) =>
+    apiFetch(`/rfqs/${id}/quotes`, { method: "POST", body: JSON.stringify(data) }),
+  awardRfq: (id, quoteId) =>
+    apiFetch(`/rfqs/${id}/award`, { method: "POST", body: JSON.stringify({ quote_id: quoteId }) }),
+  setRfqStatus: (id, status) =>
+    apiFetch(`/rfqs/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
   quoteComparison: async () => (await apiFetch("/quotes/comparison")).map(toQuote),
   // weights: {price, lead_time, payment_terms, validity}; omitted keys use server defaults
   rankedQuotes: async (weights) => {

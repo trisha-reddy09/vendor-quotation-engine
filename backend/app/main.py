@@ -3,11 +3,11 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routes import performance, quotes, rankings, rfq, vendors
+from app.routes import performance, quotes, rankings, rfq, rfqs, vendors
 
 app = FastAPI(
     title="Vendor Quotation Engine API",
-    version="0.7.0",
+    version="0.8.0",
     description="Intelligent Procurement microservice: vendors, quotes, RFQ ingestion and vendor ranking.",
 )
 
@@ -36,3 +36,4 @@ app.include_router(quotes.router)
 app.include_router(rfq.router)
 app.include_router(rankings.router)
 app.include_router(performance.router)
+app.include_router(rfqs.router)
