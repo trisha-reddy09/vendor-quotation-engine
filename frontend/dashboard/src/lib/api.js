@@ -77,6 +77,13 @@ export const api = {
   tenant: () => apiFetch("/tenant"),
   changePlan: (planCode) =>
     apiFetch("/tenant/plan", { method: "PUT", body: JSON.stringify({ plan_code: planCode }) }),
+  analyticsSummary: () => apiFetch("/analytics/summary"),
+  spendByVendor: () => apiFetch("/analytics/spend-by-vendor"),
+  monthly: () => apiFetch("/analytics/monthly"),
+  savings: () => apiFetch("/analytics/savings"),
+  erpPreview: (rfqId) => apiFetch(`/erp/purchase-orders/${rfqId}`),
+  erpExport: (rfqId) => apiFetch(`/erp/purchase-orders/${rfqId}/export`, { method: "POST" }),
+  erpExports: () => apiFetch("/erp/exports"),
   users: () => apiFetch("/users"),
   createUser: (data) => apiFetch("/users", { method: "POST", body: JSON.stringify(data) }),
   updateUser: (id, data) => apiFetch(`/users/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
@@ -138,4 +145,17 @@ function weightQuery(weights) {
   Object.entries(weights).forEach(([k, v]) => v != null && params.set(k, String(v)));
   const qs = params.toString();
   return qs ? `?${qs}` : "";
+}
+
+// Download a protected file (CSV report): fetch with the token, then save the blob.
+export async function downloadFile(path, filename) {
+  const token = getSession()?.access_token;
+  const res = await fetch(`${API_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }

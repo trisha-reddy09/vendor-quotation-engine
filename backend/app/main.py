@@ -3,12 +3,12 @@ import os
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routes import auth, extraction, performance, quotes, rankings, rfq, rfqs, tenants, vendors
+from app.routes import analytics, auth, extraction, performance, quotes, rankings, rfq, rfqs, tenants, vendors
 from app.security import APPROVER_ROLES, WRITE_ROLES, authorize, require_feature
 
 app = FastAPI(
     title="Vendor Quotation Engine API",
-    version="0.12.0",
+    version="0.13.0",
     description=(
         "Intelligent Procurement microservice: vendors, quotes, RFQs, vendor ranking and local-AI PDF "
         "extraction.\n\nSign in with **POST /auth/login** (or the Authorize button) - every endpoint except "
@@ -52,3 +52,6 @@ app.include_router(performance.router, dependencies=protected)
 app.include_router(rfqs.router, dependencies=protected)
 app.include_router(rfqs.approvals, dependencies=[Depends(authorize(APPROVER_ROLES))])
 app.include_router(extraction.router, dependencies=protected + [Depends(require_feature("ai_extraction"))])
+app.include_router(analytics.analytics, dependencies=protected + [Depends(require_feature("analytics"))])
+app.include_router(analytics.reports, dependencies=protected + [Depends(require_feature("analytics"))])
+app.include_router(analytics.erp, dependencies=protected + [Depends(require_feature("erp_export"))])
