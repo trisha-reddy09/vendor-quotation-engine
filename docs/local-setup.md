@@ -51,3 +51,17 @@ in the uvicorn terminal - always read its LAST line first. To capture it:
  
 Start the server, make the failing request in Swagger, THEN stop the
 server and read error.log. Stopping it first captures nothing.
+
+## 9. Database migrations and demo data (Sprint 4)
+Schema changes now live in `database/migrations/NNN_name.sql` and are applied
+once each, in order, by a small runner that records them in `schema_migrations`:
+
+    cd backend
+    python -m scripts.migrate          # apply new migrations
+    python -m scripts.migrate --seed   # also load database/seeds/*.sql (safe to re-run)
+
+## 10. Running the dashboard against the API
+1. Start the API (step 6). CORS allows http://localhost:3000 by default;
+   set `FRONTEND_ORIGINS` in .env to allow other origins.
+2. In `frontend/dashboard`, copy `.env.example` to `.env.local` if the API is
+   not on http://localhost:8000, then run `npm run dev`.

@@ -1,0 +1,63 @@
+// Small wrapper around fetch() for the FastAPI backend.
+// The base URL comes from NEXT_PUBLIC_API_URL (see .env.example).
+
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+export class ApiError extends Error {
+  constructor(message, status, detail) {
+    super(message);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+// FastAPI errors come back as {detail: {...}} or {detail: [...]} (validation).
+function readableError(body, status) {
+  const detail = body && body.detail;
+  if (!detail) return `Request failed (${status})`;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((d) => `${(d.loc || []).slice(1).join(".")}: ${d.msg}`)
+      .join("; ");
+  }
+  return detail.message || `Request failed (${status})`;
+}
+
+export async function apiFetch(path, options = {}) {
+  let response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    });
+  } catch {
+    throw new ApiError(
+      `Cannot reach the API at ${API_URL}. Is the FastAPI server running?`,
+      0
+    );
+  }
+
+  const body = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new ApiError(readableError(body, response.status), response.status, body);
+  }
+  return body;
+}
+
+// PostgreSQL DECIMAL values arrive as strings ("76500.00"); turn them into numbers.
+export function toQuote(row) {
+  return {
+    ...row,
+    total_amount: row.total_amount == null ? null : Number(row.total_amount),
+  };
+}
+
+export const api = {
+  vendors: () => apiFetch("/vendors/"),
+  createVendor: (data) =>
+    apiFetch("/vendors/", { method: "POST", body: JSON.stringify(data) }),
+  deleteVendor: (id) => apiFetch(`/vendors/${id}`, { method: "DELETE" }),
+  quoteComparison: async () => (await apiFetch("/quotes/comparison")).map(toQuote),
+};

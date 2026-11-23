@@ -8,8 +8,15 @@ function subscribe(callback: () => void) {
   return () => window.removeEventListener("storage", callback);
 }
 
+const noopSubscribe = () => () => {};
+
 export default function AuthGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
+
+  // During hydration React uses the *server* snapshot (false) for the first
+  // render. Redirecting on that value sent logged-in users back to /login on
+  // every full page reload, so we wait until we are really in the browser.
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
 
   const loggedIn = useSyncExternalStore(
     subscribe,
@@ -18,8 +25,8 @@ export default function AuthGuard({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!loggedIn) router.replace("/login");
-  }, [loggedIn, router]);
+    if (hydrated && !loggedIn) router.replace("/login");
+  }, [hydrated, loggedIn, router]);
 
-  return loggedIn ? <>{children}</> : null;
+  return hydrated && loggedIn ? <>{children}</> : null;
 }

@@ -82,7 +82,27 @@ def get_vendor(
     return row
 
 
-@router.post("/")
+@router.get("/{vendor_id}/quotes")
+def get_vendor_quotes(vendor_id: int, db: Session = Depends(get_db)):
+    """All quotations sent by one vendor, newest first."""
+    if db.execute(text("SELECT 1 FROM vendors WHERE id = :id"), {"id": vendor_id}).first() is None:
+        raise not_found("Vendor", vendor_id)
+
+    return db.execute(
+        text(
+            """
+            SELECT id, vendor_id, quote_number, quote_date, total_amount,
+                   payment_terms, lead_time_days, validity_days
+            FROM quotes
+            WHERE vendor_id = :vendor_id
+            ORDER BY quote_date DESC NULLS LAST, id DESC
+            """
+        ),
+        {"vendor_id": vendor_id},
+    ).mappings().all()
+
+
+@router.post("/", status_code=201)
 def create_vendor(
     vendor: VendorCreate,
     db: Session = Depends(get_db)

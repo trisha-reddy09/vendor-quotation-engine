@@ -43,7 +43,32 @@ def get_quotes():
         }
         for row in rows
     ]
-@router.get("/{quote_id}", response_model=QuoteOut)    
+@router.get("/comparison", response_model=list[QuoteWithVendor])
+def get_quote_comparison(
+    vendor_id: int | None = Query(None, gt=0, description="Only quotes from this vendor"),
+    db: Session = Depends(get_db),
+):
+    """Quotes joined with their vendor name, for the Quote Comparison page.
+
+    Declared before /{quote_id} so FastAPI does not try to read
+    "comparison" as a quote id.
+    """
+    sql = """
+        SELECT q.id, q.vendor_id, v.vendor_name, q.quote_number, q.quote_date,
+               q.total_amount, q.payment_terms, q.lead_time_days,
+               q.validity_days, q.created_at
+        FROM quotes q
+        JOIN vendors v ON v.id = q.vendor_id
+    """
+    params = {}
+    if vendor_id is not None:
+        sql += " WHERE q.vendor_id = :vendor_id"
+        params["vendor_id"] = vendor_id
+    sql += " ORDER BY q.total_amount"
+    return db.execute(text(sql), params).mappings().all()
+
+
+@router.get("/{quote_id}", response_model=QuoteOut)
 def get_quote(quote_id: int, db: Session = Depends(get_db)):
     """Get a single quotation by ID."""
     row = db.execute(
