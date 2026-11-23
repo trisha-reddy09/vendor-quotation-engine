@@ -12,6 +12,8 @@ const links: { href: string; label: string; needs?: keyof typeof PERMISSIONS; fe
   { href: "/vendors", label: "Vendor List" },
   { href: "/quote-comparison", label: "Quote Comparison" },
   { href: "/rankings", label: "Vendor Rankings" },
+  { href: "/analytics", label: "Analytics", feature: "analytics" },
+  { href: "/erp", label: "ERP Hand-off", feature: "erp_export" },
   { href: "/users", label: "Users", needs: "manageUsers" },
   { href: "/subscription", label: "Subscription" },
 ];
