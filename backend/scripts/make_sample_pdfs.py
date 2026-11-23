@@ -43,7 +43,7 @@ def technova():
     build("technova_quotation.pdf", [
         Paragraph("TechNova Distributors", H),
         Paragraph("No. 14, 2nd Cross, Peenya Industrial Area, Bengaluru 560058<br/>"
-                  "sales@technova.example | GSTIN: 29ABCDE1234F1Z5", N),
+                  "sales@technova.example | GSTIN: 29AAFCT4567K1Z3", N),
         Spacer(1, 10),
         Paragraph("QUOTATION", S),
         table([["Quotation No", "TN/Q/2026/0871", "Date", "22-09-2026"],
