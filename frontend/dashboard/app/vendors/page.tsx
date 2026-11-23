@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../../src/lib/api";
 import { useApi } from "../../src/lib/useApi";
 import { ErrorBox, Loading } from "../../components/StatusMessage";
+import { can, useUser } from "../../src/lib/auth";
 
 type Vendor = {
   id: number;
@@ -34,6 +35,7 @@ const EMPTY_FORM = { vendor_name: "", contact_email: "", phone: "", address: "",
 export default function VendorsPage() {
   const { data, error, loading, reload } = useApi(loadVendors);
   const vendors: Vendor[] = data || [];
+  const canWrite = can(useUser(), "write");
 
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -88,12 +90,12 @@ export default function VendorsPage() {
             Live data from PostgreSQL via <code className="rounded bg-slate-200 px-1">GET /vendors</code>.
           </p>
         </div>
-        <button
+        {canWrite && <button
           onClick={() => setShowForm(!showForm)}
           className="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800"
         >
           {showForm ? "Cancel" : "+ Add Vendor"}
-        </button>
+        </button>}
       </div>
 
       {showForm && (
@@ -196,12 +198,12 @@ export default function VendorsPage() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <button
+                    {canWrite && <button
                       onClick={() => handleDelete(vendor)}
                       className="rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
                     >
                       Delete
-                    </button>
+                    </button>}
                   </td>
                 </tr>
               ))}

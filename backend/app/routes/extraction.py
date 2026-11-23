@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.errors import bad_request, conflict, not_found
+from app.security import get_current_user
 from app.services.normalizer import normalize_payment_terms, normalize_quote_number
 from app.services.pdf_extractor import OLLAMA_MODEL, OLLAMA_URL, ExtractionError, extract_quote
 from app.services.quote_mapper import build_mapping, find_rfq, find_vendor, quote_exists
@@ -166,7 +167,8 @@ def reject_extraction(log_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{log_id}/save", status_code=status.HTTP_201_CREATED)
-def save_extraction(log_id: int, reviewed: ReviewedQuote, db: Session = Depends(get_db)):
+def save_extraction(log_id: int, reviewed: ReviewedQuote, user: dict = Depends(get_current_user),
+                    db: Session = Depends(get_db)):
     """Save reviewed values as a quote (and the vendor if new), linked to the RFQ it answers.
 
     Everything happens in one transaction: if any step fails, nothing is written.
@@ -237,10 +239,10 @@ def save_extraction(log_id: int, reviewed: ReviewedQuote, db: Session = Depends(
     db.execute(
         text("""UPDATE extraction_logs SET status = 'saved', saved_at = CURRENT_TIMESTAMP, vendor_id = :v,
                        quote_id = :q, rfq_id = :r, vendor_created = :c, saved_json = CAST(:s AS JSONB),
-                       corrected_fields = CAST(:cf AS JSONB)
+                       corrected_fields = CAST(:cf AS JSONB), saved_by = :by
                 WHERE id = :id"""),
         {"v": vendor["id"], "q": quote["id"], "r": rfq["id"] if rfq else None, "c": created,
-         "s": _json(final), "cf": json.dumps(corrected), "id": log_id},
+         "s": _json(final), "cf": json.dumps(corrected), "by": user["id"], "id": log_id},
     )
     db.commit()
     return {"extraction_id": log_id, "vendor": vendor, "vendor_created": created, "rfq": rfq,

@@ -1,48 +1,64 @@
 "use client";
-import { useState } from "react";
+
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { api } from "../../src/lib/api";
+import { saveSession } from "../../src/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  function handleLogin() {
+  async function handleLogin(e: FormEvent) {
+    e.preventDefault();
     if (!email || !password) {
       setError("Please enter email and password");
       return;
     }
-    localStorage.setItem("loggedIn", "true");
-    router.push("/");
+    setBusy(true);
+    setError("");
+    try {
+      saveSession(await api.login(email, password));
+      router.push("/");
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100">
-      <div className="bg-white text-gray-900 p-8 rounded shadow w-80 space-y-4">
-        <h1 className="text-xl font-bold">Vendor Quotation Engine</h1>
-        <p className="text-sm text-gray-500">Sign in to continue</p>
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 to-indigo-100">
+      <form onSubmit={handleLogin} className="w-96 space-y-4 rounded-xl bg-white p-8 text-gray-900 shadow-lg">
+        <div>
+          <h1 className="text-xl font-bold">Vendor Quotation Engine</h1>
+          <p className="text-sm text-gray-500">Sign in with your company account</p>
+        </div>
         <input
-          className="w-full border rounded px-3 py-2"
+          className="w-full rounded border px-3 py-2"
           placeholder="Email"
+          type="email"
+          autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
         <input
-          className="w-full border rounded px-3 py-2"
+          className="w-full rounded border px-3 py-2"
           type="password"
+          autoComplete="current-password"
           placeholder="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
         {error && <p className="text-sm text-red-600">{error}</p>}
-        <button
-          onClick={handleLogin}
-          className="w-full bg-blue-600 text-white rounded py-2 hover:bg-blue-700"
-        >
-          Login
+        <button disabled={busy} className="w-full rounded bg-blue-600 py-2 text-white hover:bg-blue-700 disabled:opacity-60">
+          {busy ? "Signing in..." : "Login"}
         </button>
-      </div>
+        <p className="text-xs text-gray-400">Access is role-based: admin, procurement, sales or executive.</p>
+      </form>
     </div>
   );
 }

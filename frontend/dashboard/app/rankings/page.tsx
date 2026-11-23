@@ -5,6 +5,7 @@ import { api } from "../../src/lib/api";
 import { useApi } from "../../src/lib/useApi";
 import { formatRupees } from "../../src/lib/formatters";
 import { ErrorBox, Loading } from "../../components/StatusMessage";
+import { can, useUser } from "../../src/lib/auth";
 
 type Criterion = "price" | "lead_time" | "payment_terms" | "validity" | "reliability";
 type Weights = Record<Criterion, number>;
@@ -78,6 +79,7 @@ export default function RankingsPage() {
   const [order, setOrder] = useState<"score" | "price">("score");
   const [profileName, setProfileName] = useState("");
   const [message, setMessage] = useState("");
+  const user = useUser();
   const debounced = useDebounced(weights);
 
   const loader = useCallback(
@@ -173,7 +175,7 @@ export default function RankingsPage() {
               </label>
             ))}
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          {can(user, "write") && <div className="mt-4 flex flex-wrap items-center gap-2">
             <input
               value={profileName}
               onChange={(e) => setProfileName(e.target.value)}
@@ -188,7 +190,7 @@ export default function RankingsPage() {
             </button>
             {message && <span className="text-xs text-slate-500">{message}</span>}
             {total === 0 && <span className="text-xs text-red-600">Set at least one weight above zero.</span>}
-          </div>
+          </div>}
         </div>
 
         {/* Recommendation */}

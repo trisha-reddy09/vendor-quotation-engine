@@ -65,3 +65,25 @@ once each, in order, by a small runner that records them in `schema_migrations`:
    set `FRONTEND_ORIGINS` in .env to allow other origins.
 2. In `frontend/dashboard`, copy `.env.example` to `.env.local` if the API is
    not on http://localhost:8000, then run `npm run dev`.
+
+## 11. Signing in (Sprint 11)
+Every API endpoint except `/health` and `/auth/login` needs a bearer token.
+
+1. Put a random `JWT_SECRET` in `.env` (see `.env.example`).
+2. Create accounts, from the backend folder:
+
+       python -m scripts.create_user --demo                       # one local demo user per role
+       python -m scripts.create_user you@company.example "Your Name" admin   # real user, asks for a password
+
+   The demo accounts are `admin@vqe.local`, `procurement@vqe.local`, `sales@vqe.local` and
+   `executive@vqe.local`. Their password is `DEFAULT_DEMO_PASSWORD` in
+   `backend/scripts/create_user.py` unless you set `DEMO_PASSWORD`. **Local development only -
+   never create the demo accounts on a shared server.**
+3. In Swagger UI click **Authorize** and sign in with email + password.
+
+| Role | May read | May change |
+|---|---|---|
+| admin | everything | everything, users |
+| procurement | everything | vendors, quotes, deliveries, RFQs, AI extraction, ranking profiles |
+| executive | everything | award RFQs |
+| sales | everything | nothing (read-only) |

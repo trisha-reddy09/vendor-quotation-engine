@@ -16,10 +16,13 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.errors import bad_request, conflict, not_found
 from app.routes.rankings import load_quotes, weight_params
+from app.security import get_current_user
 from app.services.normalizer import normalize_payment_terms
 from app.services.ranking import rank_quotes
 
 router = APIRouter(prefix="/rfqs", tags=["RFQ Management"])
+# Awarding is an approval step with its own permissions (admin, executive) - see main.py.
+approvals = APIRouter(prefix="/rfqs", tags=["RFQ Management"])
 
 STATUSES = ("draft", "open", "closed", "awarded", "cancelled")
 
@@ -207,8 +210,8 @@ def rank_rfq(rfq_id: int, weights: dict = Depends(weight_params), db: Session = 
     }
 
 
-@router.post("/{rfq_id}/award")
-def award_rfq(rfq_id: int, body: AwardIn, db: Session = Depends(get_db)):
+@approvals.post("/{rfq_id}/award")
+def award_rfq(rfq_id: int, body: AwardIn, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     """Award the RFQ to one of its quotes and close it."""
     rfq = _get_rfq(db, rfq_id)
     if rfq["status"] in ("awarded", "cancelled"):
@@ -216,7 +219,8 @@ def award_rfq(rfq_id: int, body: AwardIn, db: Session = Depends(get_db)):
     owner = db.execute(text("SELECT rfq_id FROM quotes WHERE id = :q"), {"q": body.quote_id}).first()
     if owner is None or owner[0] != rfq_id:
         raise not_found("Quote for this RFQ", body.quote_id)
-    db.execute(text("UPDATE rfqs SET status = 'awarded', awarded_quote_id = :q WHERE id = :id"),
-               {"q": body.quote_id, "id": rfq_id})
+    db.execute(text("""UPDATE rfqs SET status = 'awarded', awarded_quote_id = :q,
+                                      awarded_by = :u, awarded_at = CURRENT_TIMESTAMP WHERE id = :id"""),
+               {"q": body.quote_id, "u": user["id"], "id": rfq_id})
     db.commit()
     return _get_rfq(db, rfq_id)

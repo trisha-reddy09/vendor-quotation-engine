@@ -1,3 +1,5 @@
+import { clearSession, getSession } from "./auth";
+
 // Small wrapper around fetch() for the FastAPI backend.
 // The base URL comes from NEXT_PUBLIC_API_URL (see .env.example).
 
@@ -29,11 +31,13 @@ export async function apiFetch(path, options = {}) {
   let response;
   // FormData uploads must let the browser set the multipart boundary header.
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
+  const token = getSession()?.access_token;
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...options,
       headers: {
         ...(isForm ? {} : { "Content-Type": "application/json" }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {}),
       },
     });
@@ -45,6 +49,8 @@ export async function apiFetch(path, options = {}) {
   }
 
   const body = response.status === 204 ? null : await response.json().catch(() => null);
+  // Expired or revoked token: drop the session; AuthGuard sends the user to /login.
+  if (response.status === 401 && token) clearSession();
   if (!response.ok) {
     throw new ApiError(readableError(body, response.status), response.status, body);
   }
@@ -60,6 +66,15 @@ export function toQuote(row) {
 }
 
 export const api = {
+  login: (email, password) =>
+    apiFetch("/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ username: email, password }).toString(),
+    }),
+  users: () => apiFetch("/users"),
+  createUser: (data) => apiFetch("/users", { method: "POST", body: JSON.stringify(data) }),
+  updateUser: (id, data) => apiFetch(`/users/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   vendors: () => apiFetch("/vendors/"),
   createVendor: (data) =>
     apiFetch("/vendors/", { method: "POST", body: JSON.stringify(data) }),
