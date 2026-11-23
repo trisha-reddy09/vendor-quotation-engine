@@ -46,7 +46,8 @@ def main(argv: list[str]) -> None:
     db = SessionLocal()
     try:
         if argv[:1] == ["--demo"]:
-            password = os.getenv("DEMO_PASSWORD", DEFAULT_DEMO_PASSWORD)
+            # "or", not a getenv default: docker compose passes an empty string when unset.
+            password = os.getenv("DEMO_PASSWORD") or DEFAULT_DEMO_PASSWORD
             for email, name, role in DEMO_USERS:
                 upsert(db, email, name, role, password)
         elif len(argv) == 3:
