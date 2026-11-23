@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 const links = [
   { href: "/", label: "Dashboard" },
   { href: "/rfqs", label: "RFQs" },
+  { href: "/extraction", label: "AI PDF Extraction" },
   { href: "/vendors", label: "Vendor List" },
   { href: "/quote-comparison", label: "Quote Comparison" },
   { href: "/rankings", label: "Vendor Rankings" },

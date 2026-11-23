@@ -27,10 +27,15 @@ function readableError(body, status) {
 
 export async function apiFetch(path, options = {}) {
   let response;
+  // FormData uploads must let the browser set the multipart boundary header.
+  const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...options,
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      headers: {
+        ...(isForm ? {} : { "Content-Type": "application/json" }),
+        ...(options.headers || {}),
+      },
     });
   } catch {
     throw new ApiError(
@@ -79,6 +84,15 @@ export const api = {
     apiFetch(`/rfqs/${id}/award`, { method: "POST", body: JSON.stringify({ quote_id: quoteId }) }),
   setRfqStatus: (id, status) =>
     apiFetch(`/rfqs/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
+  extractionStatus: () => apiFetch("/extraction/status"),
+  extractionSamples: () => apiFetch("/extraction/samples"),
+  extractSample: (name, useLlm = true) =>
+    apiFetch(`/extraction/samples/${encodeURIComponent(name)}?use_llm=${useLlm}`, { method: "POST" }),
+  extractPdf: (file, useLlm = true) => {
+    const body = new FormData();
+    body.append("file", file);
+    return apiFetch(`/extraction/pdf?use_llm=${useLlm}`, { method: "POST", body });
+  },
   quoteComparison: async () => (await apiFetch("/quotes/comparison")).map(toQuote),
   // weights: {price, lead_time, payment_terms, validity}; omitted keys use server defaults
   rankedQuotes: async (weights) => {
