@@ -23,11 +23,16 @@ COPY data /app/data
 RUN useradd --create-home --uid 1001 vqe && chown -R vqe /app
 USER vqe
 
+# Cloud hosts (Render, Railway, Heroku-style) tell the app which port to use
+# through $PORT; locally it defaults to 8000. WEB_CONCURRENCY = Uvicorn workers
+# (use 1 on small free instances with 512 MB of memory).
+ENV PORT=8000 \
+    WEB_CONCURRENCY=2
 EXPOSE 8000
-HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=5 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=5 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://localhost:{os.environ.get(\"PORT\", \"8000\")}/health')"
 
 # Apply new migrations (and demo data when SEED_DEMO_DATA=1), then serve.
 COPY backend/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENTRYPOINT ["sh", "/usr/local/bin/docker-entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --workers ${WEB_CONCURRENCY} --proxy-headers --forwarded-allow-ips='*'"]
