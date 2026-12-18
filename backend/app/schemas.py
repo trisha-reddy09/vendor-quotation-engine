@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from typing import Optional
 from datetime import date
 from decimal import Decimal
@@ -14,8 +14,7 @@ class QuoteOut(BaseModel):
     lead_time_days: Optional[int] = None
     validity_days: Optional[int] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class VendorCreate(BaseModel):

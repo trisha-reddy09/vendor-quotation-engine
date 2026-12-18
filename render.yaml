@@ -1,0 +1,46 @@
+# Render Blueprint for the Vendor Quotation Engine (https://render.com/docs/blueprint-spec)
+#
+# Creates two free Docker web services from this repository:
+#   vqe-api  FastAPI backend   (backend/Dockerfile)
+#   vqe-web  Next.js dashboard (frontend/dashboard/Dockerfile)
+# The database is NOT created here: use a free Neon PostgreSQL database (it
+# does not expire) and paste its connection string as DATABASE_URL.
+# Step-by-step instructions: docs/deployment.md
+#
+# Values marked "sync: false" are asked for when you create the Blueprint.
+
+services:
+  - type: web
+    name: vqe-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL           # Neon connection string (postgresql://...?sslmode=require)
+        sync: false
+      - key: FRONTEND_ORIGINS       # the dashboard URL, e.g. https://vqe-web.onrender.com
+        sync: false
+      - key: DEMO_PASSWORD          # password for the 4 demo accounts (min 10 characters)
+        sync: false
+      - key: JWT_SECRET             # random secret that signs login tokens
+        generateValue: true
+      - key: SEED_DEMO_DATA         # load demo vendors, quotes and RFQs on first start
+        value: "1"
+      - key: WEB_CONCURRENCY        # one worker fits the 512 MB free instance
+        value: "1"
+
+  - type: web
+    name: vqe-web
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./frontend/dashboard/Dockerfile
+    dockerContext: ./frontend/dashboard
+    autoDeploy: true
+    envVars:
+      - key: NEXT_PUBLIC_API_URL    # the API URL, e.g. https://vqe-api.onrender.com (used at build time)
+        sync: false

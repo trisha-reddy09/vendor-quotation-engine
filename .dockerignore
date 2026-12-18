@@ -1,0 +1,18 @@
+# Keep the Docker build context small and free of secrets
+.git
+.history
+**/node_modules
+**/.next
+**/__pycache__
+**/.pytest_cache
+venv
+.venv
+.env
+.env.*
+!.env.example
+sprint-reports
+frontend/dashboard
+backend/tests
+**/*.log
+.coverage
+htmlcov

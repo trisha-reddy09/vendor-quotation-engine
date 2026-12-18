@@ -2,15 +2,27 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import get_db
 from app.schemas import VendorCreate
 from app.errors import not_found, conflict
+from app.security import get_tenant_db
 
 
 router = APIRouter(
     prefix="/vendors",
     tags=["Vendors"]
 )
+
+
+def _gst_taken(db: Session, gst_number, ignore_vendor_id: int = None) -> bool:
+    """A GSTIN identifies one business, so two vendors may not share it (migration 007)."""
+    if not gst_number:
+        return False
+    sql = "SELECT 1 FROM vendors WHERE UPPER(gst_number) = :g"
+    params = {"g": gst_number.upper()}
+    if ignore_vendor_id is not None:
+        sql += " AND id <> :ignore_id"
+        params["ignore_id"] = ignore_vendor_id
+    return db.execute(text(sql), params).first() is not None
 
 
 def _vendor_name_taken(
@@ -34,7 +46,7 @@ def _vendor_name_taken(
 
 
 @router.get("/")
-def get_vendors(db: Session = Depends(get_db)):
+def get_vendors(db: Session = Depends(get_tenant_db)):
     rows = db.execute(
         text(
             """
@@ -57,7 +69,7 @@ def get_vendors(db: Session = Depends(get_db)):
 @router.get("/{vendor_id}")
 def get_vendor(
     vendor_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_tenant_db)
 ):
     row = db.execute(
         text(
@@ -82,16 +94,38 @@ def get_vendor(
     return row
 
 
-@router.post("/")
+@router.get("/{vendor_id}/quotes")
+def get_vendor_quotes(vendor_id: int, db: Session = Depends(get_tenant_db)):
+    """All quotations sent by one vendor, newest first."""
+    if db.execute(text("SELECT 1 FROM vendors WHERE id = :id"), {"id": vendor_id}).first() is None:
+        raise not_found("Vendor", vendor_id)
+
+    return db.execute(
+        text(
+            """
+            SELECT id, vendor_id, quote_number, quote_date, total_amount,
+                   payment_terms, lead_time_days, validity_days
+            FROM quotes
+            WHERE vendor_id = :vendor_id
+            ORDER BY quote_date DESC NULLS LAST, id DESC
+            """
+        ),
+        {"vendor_id": vendor_id},
+    ).mappings().all()
+
+
+@router.post("/", status_code=201)
 def create_vendor(
     vendor: VendorCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_tenant_db)
 ):
     # Check for duplicate vendor name
     if _vendor_name_taken(db, vendor.vendor_name):
         raise conflict(
             f"A vendor named '{vendor.vendor_name}' already exists"
         )
+    if _gst_taken(db, vendor.gst_number):
+        raise conflict(f"GST number {vendor.gst_number} is already registered to another vendor")
 
     row = db.execute(
         text(
@@ -127,7 +161,7 @@ def create_vendor(
 def update_vendor(
     vendor_id: int,
     vendor: VendorCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_tenant_db)
 ):
     # Check whether vendor exists
     existing = db.execute(
@@ -147,6 +181,9 @@ def update_vendor(
         raise conflict(
             f"A vendor named '{vendor.vendor_name}' already exists"
         )
+
+    if _gst_taken(db, vendor.gst_number, ignore_vendor_id=vendor_id):
+        raise conflict(f"GST number {vendor.gst_number} is already registered to another vendor")
 
     row = db.execute(
         text(
@@ -186,7 +223,7 @@ def update_vendor(
 @router.delete("/{vendor_id}")
 def delete_vendor(
     vendor_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_tenant_db)
 ):
     existing = db.execute(
         text("SELECT id FROM vendors WHERE id = :vendor_id"),

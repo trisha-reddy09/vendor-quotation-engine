@@ -2,24 +2,21 @@
 
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useUser } from "../src/lib/auth";
 
-function subscribe(callback: () => void) {
-  window.addEventListener("storage", callback);
-  return () => window.removeEventListener("storage", callback);
-}
+const noopSubscribe = () => () => {};
 
 export default function AuthGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
-
-  const loggedIn = useSyncExternalStore(
-    subscribe,
-    () => localStorage.getItem("loggedIn") === "true", // value in the browser
-    () => false // value while the server renders
-  );
+  // During hydration React uses the server snapshot first, so wait until we are
+  // really in the browser before deciding (Sprint 4 fix).
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  // A user exists only while a non-expired JWT is stored (Sprint 11).
+  const user = useUser();
 
   useEffect(() => {
-    if (!loggedIn) router.replace("/login");
-  }, [loggedIn, router]);
+    if (hydrated && !user) router.replace("/login");
+  }, [hydrated, user, router]);
 
-  return loggedIn ? <>{children}</> : null;
+  return hydrated && user ? <>{children}</> : null;
 }

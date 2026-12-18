@@ -101,6 +101,13 @@ def normalize_days(value) -> Optional[int]:
 # Payment Terms
 # -------------------------
 
+NET_PATTERN = r"net\s*[-–]?\s*(\d+)"
+
+# Paying in advance ties up our cash before the goods arrive, so for ranking
+# it is treated as negative credit (as if we gave the vendor 30 days' credit).
+ADVANCE_CREDIT_DAYS = -30
+
+
 def normalize_payment_terms(value) -> Optional[str]:
     if value is None:
         return None
@@ -112,10 +119,20 @@ def normalize_payment_terms(value) -> Optional[str]:
 
     lowered = text_value.lower()
 
-    net_match = re.search(r"net\s*(\d+)", lowered)
+    # "Net 30", "NET30", "Net-30", "net – 30 days"
+    net_match = re.search(NET_PATTERN, lowered)
 
     if net_match:
         return f"NET {net_match.group(1)}"
+
+    # "30 days credit", "45 days from invoice", "within 45 days of invoice"
+    credit_match = re.search(
+        r"(\d+)\s*days?\s*(?:credit|(?:of|from|after)\s+(?:the\s+)?(?:date\s+of\s+)?invoice)",
+        lowered,
+    )
+
+    if credit_match:
+        return f"NET {credit_match.group(1)}"
 
     if "advance" in lowered:
         return text_value.upper()
@@ -140,13 +157,23 @@ def payment_terms_to_days(value) -> Optional[int]:
     if cleaned == "IMMEDIATE":
         return 0
 
-    match = re.search(
-        r"net\s*(\d+)",
-        cleaned,
-        re.IGNORECASE
-    )
+    match = re.search(NET_PATTERN, cleaned, re.IGNORECASE)
 
     return int(match.group(1)) if match else None
+
+
+def credit_days(value) -> Optional[int]:
+    """Days of credit the vendor gives us: NET 45 -> 45, IMMEDIATE -> 0,
+    ADVANCE -> ADVANCE_CREDIT_DAYS. None when the terms are not understood."""
+    cleaned = normalize_payment_terms(value)
+
+    if cleaned is None:
+        return None
+
+    if "ADVANCE" in cleaned.upper():
+        return ADVANCE_CREDIT_DAYS
+
+    return payment_terms_to_days(cleaned)
 
 
 # -------------------------
