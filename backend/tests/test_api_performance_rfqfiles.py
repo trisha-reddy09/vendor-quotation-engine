@@ -46,8 +46,11 @@ def test_rfq_file_preview_and_import(client, auth):
     assert client.get("/rfq/files/rfq_001.json/summary", headers=h).json()["vendor_name"] == "ABC Technologies"
     mapped = client.get("/rfq/files/rfq_001.json/mapped", headers=h).json()
     assert float(mapped["quote"]["total_amount"]) == 120000 and mapped["quote"]["lead_time_days"] == 14
-    # ABC Technologies is not part of the demo seed, so the import must refuse it.
-    assert client.post("/rfq/files/rfq_001.json/import", headers=h).status_code == 404
+    # ABC Technologies exists in the demo seed: the first import works, a second is a duplicate.
+    first = client.post("/rfq/files/rfq_001.json/import", headers=h)
+    assert first.status_code == 201, first.text
+    assert first.json()["quote"]["quote_number"] == "Q-101"
+    assert client.post("/rfq/files/rfq_001.json/import", headers=h).status_code == 409
 
 
 def test_rfq_file_path_traversal_is_blocked(client, auth):
