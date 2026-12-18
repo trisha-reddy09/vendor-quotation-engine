@@ -58,6 +58,7 @@ container: `docker compose --profile ai up`. Without it, extraction falls back t
 * [API reference](docs/api-reference.md) and [OpenAPI spec](docs/openapi.json)
 * [Testing](docs/testing.md)
 * [Hand-off & operations guide](docs/handoff.md)
+* [Deploying to the cloud (Render + Neon, Railway, AWS)](docs/deployment.md)
 * [Development rules](development-rules.md)
 
 ## Contributors

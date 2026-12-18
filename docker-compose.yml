@@ -40,6 +40,7 @@ services:
       ERP_WEBHOOK_URL: ${ERP_WEBHOOK_URL:-}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-1}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      ALLOW_DEFAULT_DEMO_PASSWORD: "1"      # local only: never set this on a public server
     extra_hosts:
       - "host.docker.internal:host-gateway"   # reach an Ollama running on the host
     ports:

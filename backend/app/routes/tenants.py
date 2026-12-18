@@ -66,6 +66,10 @@ def signup(body: SignupIn, db: Session = Depends(get_db)):
                 VALUES (:t, LOWER(:e), :n, :h, 'admin') RETURNING id, email, full_name, role"""),
         {"t": tenant_id, "e": body.email, "n": body.admin_name, "h": hash_password(body.password)},
     ).mappings().first())
+    # ranking_profiles has FORCE ROW LEVEL SECURITY. On a managed database the API
+    # user is the table owner but not a superuser, so the policy applies to it too:
+    # name the new tenant for this transaction or the insert is rejected.
+    db.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant_id)})
     db.execute(text("""INSERT INTO ranking_profiles (tenant_id, name, description, price_weight, lead_time_weight,
                                                       payment_terms_weight, validity_weight, reliability_weight)
                        VALUES (:t, 'Balanced', 'Default weights', 40, 20, 15, 5, 20)"""), {"t": tenant_id})
